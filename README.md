@@ -1,0 +1,129 @@
+# Dungeon Mapper 1E — App Guide
+
+This project is a single-file browser app (`Dungeon_Mapper_1e_v1.7.5.html`) for drawing old-school dungeon maps on a snapped grid (10 ft major grid, 5 ft sub-grid).
+
+## Quick start
+
+- Open `Dungeon_Mapper_1e_v1.7.5.html` in a modern browser.
+- Draw on the canvas.
+- Your map and settings auto-save locally in the browser (see [Autosave & storage](#autosave--storage)).
+
+## Core concepts
+
+- **Dungeon → Levels → Layers → Elements**
+  - **Levels**: separate dungeon floors (vertical stack).
+  - **Layers**: stacking order within a level (top-to-bottom); can be toggled visible/hidden.
+  - **Elements**: rooms, corridors, symbols, text, etc. stored inside a layer.
+- **Units**
+  - Map settings are in **feet**.
+  - Internally, drawing coordinates are **pixels on the canvas world**, snapped to the sub-grid.
+
+## Navigation
+
+- **Pan**: hold **Space** (temporary pan), or select the **Pan** tool.
+- **Zoom**:
+  - Zoom in/out: buttons in bottom-right.
+  - Fit to screen / actual size: buttons in bottom-right.
+
+## Levels & layers panel (right side)
+
+- Switch tabs: **LAYERS** / **LEVELS**
+- **Reorder**: drag and drop list items.
+- **Rename** (layers only): click the pencil, edit, then apply.
+- **Visibility** (layers only): click the eye icon.
+- **New / Duplicate / Delete**:
+  - Works on the currently selected tab (level vs layer).
+  - Notes:
+    - You cannot delete the only level or only layer.
+    - When creating a new level, any `stairs_down` on the current level auto-creates matching `stairs_up` on the new level’s first layer.
+
+## Tools (left toolbar)
+
+### Transform / utility
+
+- **Pan** (`P`): camera movement (also Space-hold shortcut).
+- **Move / Transform** (`V`):
+  - Drag to move selected element.
+  - Resize rectangular elements via corner handles.
+  - Rotate using the rotation handle (above the element).
+  - For vector elements (poly/corridor/stream/water):
+    - Double-click toggles **point-edit mode**.
+    - **Shift + click** on a segment adds a point.
+    - **Shift + click** on a point removes it (if enough points remain).
+- **Eraser** (`E`): deletes elements.
+- **Undo / Redo**: `Ctrl+Z` / `Ctrl+Y`
+
+### Rooms & terrain
+
+- **Room / Corridor Rectangle** (`R`): click-drag to draw a rectangle.
+- **Corridor Path** (`L`):
+  - Click to place points; click near the start point to finish, or use the **Finish Corridor** button.
+  - Has **STRAIGHT width** and **DIAGONAL width** settings.
+  - Optional **Diagonal** toggle constrains corridor segments.
+- **Cavern (Polygon)** (`Y`): click points to create an irregular room; finish as above.
+- **Stream (Path)** (`W`):
+  - Click points to define a wavy path; width set in feet.
+- **Body of Water (Polygon)** (`B`): polygonal filled water area.
+
+### Stairs & features
+
+- **Stairs Up** (`U`) and **Stairs Down** (`D`):
+  - Draw as a rectangle.
+  - Automatically links to adjacent levels by creating the opposite stairs on the neighboring level’s first layer.
+  - Linked stairs keep their `linkId` and stay synchronized when moved/resized.
+- **Door** (`O`): standard door. Orientation is auto-chosen (`h`/`v`) based on click position within the grid cell.
+- **Secret Door** (`S`): draws “S”.
+- **Concealed Door** (`C`): draws “C”.
+- **Trap Door** (`X`): boxed cross.
+- **Secret Trap**: boxed “s”.
+- **Text** (`T`):
+  - Type text in the panel, then click to place.
+  - Styles: `label`, `title`, `room`, `number`, `note`.
+  - Double-click a text element while in **Move** tool to edit it.
+
+## Settings (top-right gear)
+
+### Map settings
+
+- **Map name**
+- **Cartography theme**: `bw`, `blue`, `modern`, `sketched`
+- **Virtual width/height (ft)**
+- **Global font family**
+- **Wipe entire map**: resets to a fresh level/layer
+
+### App UI
+
+- Changes the UI panel theme: `standard`, `earth`, `terminal`
+
+## Export
+
+### PNG export (Export Studio)
+
+- Click the **camera** icon (top-right).
+- Choose export options (scale, margins, legend/title options if present).
+- Download PNG.
+- The app blocks extremely large exports (by pixel count) and will prompt you to reduce scale or map size.
+
+### JSON save/load
+
+- **Save JSON**: click the download icon (top-right) to export a `.json` file containing:
+  - dungeon structure (levels/layers/elements)
+  - map/app settings
+- **Load JSON**: click the upload icon and pick a `.json` file.
+  - If the file contains multiple levels, you can select which levels to import.
+  - Choose one of the import modes:
+    - **Wipe & replace map**
+    - **Add as new level(s)**
+    - **Merge into current level** (adds imported layers into the active level)
+
+For the exact JSON format, see `JSON_EXPORT_IMPORT.md`.
+
+## Autosave & storage
+
+The app keeps an undo/redo history and also persists state to browser storage:
+
+- **Map data**: `localStorage['1eMapper_Data']` (normalized dungeon data)
+- **Settings**: `localStorage['1eMapper_Settings']`
+
+If you clear your site data / localStorage, the autosaved map will be removed.
+

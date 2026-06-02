@@ -1,0 +1,2716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DUNGEON MAPPER 1E</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!--add style.css-->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-standard">
+
+<canvas id="mapCanvas"></canvas>
+
+<!-- UI Layer -->
+<div id="ui-layer" class="fixed inset-0 pointer-events-none">
+    
+    <!-- Branding -->
+    <div class="absolute top-4 left-4 glass-panel px-4 py-2 flex items-center gap-3 pointer-events-auto shadow-xl">
+        <i class="fa-solid fa-dungeon text-accent text-xl"></i>
+        <div class="flex flex-col leading-none">
+            <span class="font-bold font-serif tracking-widest text-sm" style="color: var(--ui-text)">DUNGEON MAPPER 1E</span>
+            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.7.5</span>
+        </div>
+    </div>
+
+    <!-- Left Toolbar -->
+    <div class="absolute left-4 top-20 glass-panel p-1 flex flex-col gap-1 pointer-events-auto shadow-2xl" style="max-height: calc(100vh - 100px); overflow-y: auto;">
+        <div class="tool-btn" data-tool="pan" title="Pan Camera (Hold Space)"><i class="fas fa-hand-paper"></i><span class="hotkey-badge">P</span></div>
+        <div class="tool-btn" data-tool="move" title="Move/Transform Element"><i class="fas fa-arrows-alt"></i><span class="hotkey-badge">V</span></div>
+        <div class="divider"></div>
+        <div class="tool-btn" data-tool="rect" title="Room / Corridor"><i class="fas fa-vector-square"></i><span class="hotkey-badge">R</span></div>
+        <div class="tool-btn" data-tool="corridor" title="Draw Corridor Path"><i class="fa-solid fa-grip-lines"></i><span class="hotkey-badge">L</span></div>
+        <div class="tool-btn hidden text-accent animate-pulse" id="btn-finish-corridor" title="Finish Corridor"><i class="fas fa-check-circle"></i><span class="hotkey-badge">↵</span></div>
+        <div class="tool-btn" data-tool="contour" title="Contour / Line (Straight or Smooth)"><i class="fa-solid fa-pen-nib"></i><span class="hotkey-badge">K</span></div>
+        <div class="tool-btn hidden text-accent animate-pulse" id="btn-finish-contour" title="Finish Contour / Line"><i class="fas fa-check-circle"></i><span class="hotkey-badge">↵</span></div>
+        <div class="tool-btn" data-tool="poly" title="Irregular Polygon Room"><i class="fas fa-draw-polygon"></i><span class="hotkey-badge">Y</span></div>
+        <div class="tool-btn hidden text-accent animate-pulse" id="btn-finish-poly" title="Finish Polygon"><i class="fas fa-check-circle"></i><span class="hotkey-badge">↵</span></div>
+        <div class="tool-btn" data-tool="stream" title="Wavy Stream (Path)"><i class="fa-solid fa-wave-square"></i><span class="hotkey-badge">W</span></div>
+        <div class="tool-btn hidden text-accent animate-pulse" id="btn-finish-stream" title="Finish Stream"><i class="fas fa-check-circle"></i><span class="hotkey-badge">↵</span></div>
+        <div class="tool-btn" data-tool="water_body" title="Body of Water (Poly)"><i class="fa-solid fa-water"></i><span class="hotkey-badge">B</span></div>
+        <div class="tool-btn hidden text-accent animate-pulse" id="btn-finish-water" title="Finish Body of Water"><i class="fas fa-check-circle"></i><span class="hotkey-badge">↵</span></div>
+        <div class="divider"></div>
+        <div class="tool-btn" data-tool="stairs_up" title="Stairs Up"><i class="fas fa-bars"></i><span class="hotkey-badge">U</span></div>
+        <div class="tool-btn" data-tool="stairs_down" title="Stairs Down"><i class="fas fa-sort-amount-down"></i><span class="hotkey-badge">D</span></div>
+        <div class="divider"></div>
+        <div class="tool-btn" data-tool="door" title="Standard Door"><i class="fas fa-door-closed"></i><span class="hotkey-badge">O</span></div>
+        <div class="tool-btn" data-tool="secret_door" title="Secret Door"><i class="fa-solid fa-s"></i><span class="hotkey-badge">S</span></div>
+        <div class="tool-btn" data-tool="concealed_door" title="Concealed Door"><i class="fa-solid fa-c"></i><span class="hotkey-badge">C</span></div>
+        <div class="tool-btn" data-tool="trap_door" title="Trap Door"><i class="fa-regular fa-square-xmark"></i><span class="hotkey-badge">X</span></div>
+        <div class="tool-btn" data-tool="secret_trap" title="Secret Trap Door">
+            <div class="relative flex items-center justify-center">
+                <i class="fa-regular fa-square"></i><span class="absolute text-[10px] font-bold">s</span>
+            </div>
+        </div>
+        <div class="tool-btn" data-tool="text" title="Text Label"><i class="fas fa-font"></i><span class="hotkey-badge">T</span></div>
+        <div class="divider"></div>
+        <div class="tool-btn danger" data-tool="eraser" title="Eraser"><i class="fas fa-eraser"></i><span class="hotkey-badge">E</span></div>
+    </div>
+
+    <!-- Properties Panels at Bottom Left -->
+    <div id="text-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
+        <i class="fas fa-font text-muted pl-2"></i>
+        <input type="text" id="text-input" placeholder="Enter text..." class="w-48 text-sm">
+        <select id="text-style" class="text-sm">
+            <option value="label">Label (Standard)</option>
+            <option value="title">Title (Large)</option>
+            <option value="room">Room (Medium Bold)</option>
+            <option value="number">Room Number (Fits Grid)</option>
+            <option value="note">Note (Italic)</option>
+        </select>
+        <span class="text-xs text-muted pr-2 hidden" id="text-hint-place">Click map to place</span>
+        <button id="btn-text-apply" class="tool-btn bg-accent !w-auto !h-auto px-3 py-1 text-xs font-bold hidden">Apply</button>
+    </div>
+
+    <div id="corridor-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
+        <i class="fas fa-pencil-alt text-muted pl-2"></i>
+        <label class="text-xs text-muted ml-2">STR (ft):</label>
+        <input type="number" id="corr-width" value="10" step="5" min="5" class="w-14 text-sm text-center">
+        <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
+        <label class="text-xs text-muted">DIAG (ft):</label>
+        <input type="number" id="corr-diag-width" value="8" step="1" min="1" class="w-14 text-sm text-center">
+        <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
+        <label class="text-xs text-muted">DIAGONAL:</label>
+        <div id="corr-diag-toggle" class="w-8 h-4 rounded-full relative cursor-pointer transition-colors duration-300 mr-2" style="background: var(--ui-panel-border);">
+            <div id="corr-diag-knob" class="w-4 h-4 bg-white rounded-full absolute left-0 transition-transform duration-300"></div>
+        </div>
+        <input type="checkbox" id="corr-diag" class="hidden">
+    </div>
+
+    <div id="stream-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
+    <i class="fa-solid fa-wave-square text-accent pl-2"></i>
+        <label class="text-xs text-muted ml-2">WIDTH (ft):</label>
+        <input type="number" id="stream-width" value="4" step="2" min="2" class="w-16 text-sm text-center">
+    </div>
+
+    <div id="contour-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
+        <i class="fa-solid fa-pen-nib text-accent pl-2"></i>
+        <label class="text-xs text-muted ml-2">MODE:</label>
+        <select id="contour-mode" class="text-sm">
+            <option value="straight">Straight</option>
+            <option value="smooth">Smooth</option>
+        </select>
+        <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
+        <label class="text-xs text-muted">WIDTH (ft):</label>
+        <input type="number" id="contour-width" value="2" step="1" min="1" class="w-16 text-sm text-center">
+    </div>
+
+    <div id="rect-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
+        <i class="fas fa-vector-square text-muted pl-2"></i>
+        <label class="text-xs text-muted ml-2">SHAPE:</label>
+        <select id="room-shape" class="text-sm">
+            <option value="rect">Rect</option>
+            <option value="diamond">Diamond</option>
+            <option value="oval">Oval</option>
+            <option value="ngon">Polygon</option>
+        </select>
+        <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
+        <div id="room-ngon-wrap" class="flex items-center gap-2 hidden">
+            <label class="text-xs text-muted">SIDES:</label>
+            <input type="number" id="room-ngon-sides" value="6" step="1" min="3" max="12" class="w-14 text-sm text-center">
+        </div>
+        <div id="room-round-wrap" class="flex items-center gap-2">
+            <label class="text-xs text-muted">ROUND (ft):</label>
+            <input type="number" id="room-round-ft" value="0" step="1" min="0" class="w-14 text-sm text-center">
+        </div>
+    </div>
+
+    <div id="move-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
+        <i class="fas fa-sliders-h text-muted pl-2"></i>
+        <span id="move-prop-title" class="text-xs text-muted font-bold tracking-wide">PROPERTIES</span>
+
+        <div id="move-prop-corridor" class="hidden items-center gap-2">
+            <label class="text-xs text-muted">STR (ft):</label>
+            <input type="number" id="move-corr-width" value="10" step="1" min="1" class="w-16 text-sm text-center">
+            <label class="text-xs text-muted">DIAG (ft):</label>
+            <input type="number" id="move-corr-diag-width" value="8" step="1" min="1" class="w-16 text-sm text-center">
+        </div>
+
+        <div id="move-prop-line" class="hidden items-center gap-2">
+            <label id="move-line-width-label" class="text-xs text-muted">WIDTH (ft):</label>
+            <input type="number" id="move-line-width" value="2" step="1" min="1" class="w-16 text-sm text-center">
+        </div>
+
+        <div id="move-prop-room" class="hidden items-center gap-2">
+            <label class="text-xs text-muted">TYPE:</label>
+            <select id="move-room-type" class="text-sm">
+                <option value="rect">Rect</option>
+                <option value="diamond">Diamond</option>
+                <option value="oval">Oval</option>
+                <option value="ngon">Polygon</option>
+            </select>
+            <label class="text-xs text-muted">W (ft):</label>
+            <input type="number" id="move-room-width-ft" value="10" step="1" min="1" class="w-16 text-sm text-center">
+            <label class="text-xs text-muted">H (ft):</label>
+            <input type="number" id="move-room-height-ft" value="10" step="1" min="1" class="w-16 text-sm text-center">
+        </div>
+    </div>
+
+    <!-- Layers / Levels Panel -->
+    <div id="stack-panel" class="absolute right-4 top-1/2 -translate-y-1/2 glass-panel flex flex-col w-64 pointer-events-auto shadow-xl" style="max-height: 80vh;">
+        <div class="flex border-b border-[var(--ui-panel-border)]">
+            <div id="tab-layers" class="tab-btn active tracking-widest">LAYERS</div>
+            <div id="tab-levels" class="tab-btn tracking-widest">LEVELS</div>
+        </div>
+        <div id="stack-list" class="flex-1 overflow-y-auto flex flex-col gap-1 p-2 max-h-64 min-h-[150px]"></div>
+        <div class="divider mx-2 w-auto"></div>
+        <div id="stack-controls" class="flex justify-between gap-1 p-2 pt-0">
+            <button id="btn-add-stack" class="tool-btn !w-auto flex-1 !h-8 text-xs" title="New"><i class="fas fa-plus"></i></button>
+            <button id="btn-dup-stack" class="tool-btn !w-auto flex-1 !h-8 text-xs" title="Duplicate"><i class="fas fa-copy"></i></button>
+            <button id="btn-del-stack" class="tool-btn danger !w-auto flex-1 !h-8 text-xs" title="Delete"><i class="fas fa-trash"></i></button>
+        </div>
+    </div>
+
+    <!-- Zoom Controls -->
+    <div class="absolute bottom-4 right-4 glass-panel p-1 flex gap-1 pointer-events-auto">
+        <div class="tool-btn" id="btn-zoom-out" title="Zoom Out"><i class="fas fa-search-minus"></i></div>
+        <div class="tool-btn" id="btn-zoom-actual" title="Actual Size (1:1)"><i class="fas fa-expand"></i></div>
+        <div class="tool-btn" id="btn-zoom-fit" title="Fit to Screen"><i class="fas fa-compress"></i></div>
+        <div class="tool-btn" id="btn-zoom-in" title="Zoom In"><i class="fas fa-search-plus"></i></div>
+    </div>
+
+    <!-- Top Right Utilities -->
+    <div class="absolute top-4 right-4 glass-panel p-1 flex gap-1 pointer-events-auto shadow-xl">
+        <div class="tool-btn" id="btn-settings" title="App & Map Settings"><i class="fas fa-cog"></i></div>
+        <div class="tool-btn text-accent hover-bg-accent-light" id="btn-help" title="Help / Guide"><i class="fas fa-question-circle"></i></div>
+        <div class="divider" style="width: 1px; height: 30px; margin: 5px 2px;"></div>
+        <div class="tool-btn" id="btn-undo" title="Undo (Ctrl+Z)"><i class="fas fa-undo"></i></div>
+        <div class="tool-btn" id="btn-redo" title="Redo (Ctrl+Y)"><i class="fas fa-redo"></i></div>
+        <div class="divider" style="width: 1px; height: 30px; margin: 5px 2px;"></div>
+        <div class="tool-btn" id="btn-open-export" title="Export Studio"><i class="fas fa-camera-retro"></i></div>
+        <div class="tool-btn" id="btn-export-json" title="Save JSON"><i class="fas fa-download"></i></div>
+        <label class="tool-btn mb-0 cursor-pointer" title="Load JSON">
+            <i class="fas fa-upload"></i>
+            <input type="file" id="file-import" accept=".json" class="hidden">
+        </label>
+    </div>
+</div>
+
+<!-- Help Modal -->
+<div id="help-modal" class="fixed inset-0 modal-bg hidden items-center justify-center pointer-events-auto flex z-50">
+    <div class="glass-panel p-6 w-[800px] flex flex-col gap-4 max-h-[90vh] overflow-y-auto relative">
+        <button id="btn-close-help" class="absolute top-4 right-4 text-muted hover:text-white"><i class="fas fa-times fa-lg"></i></button>
+        <div class="flex justify-between items-center mb-2 border-b border-[var(--ui-panel-border)] pb-2">
+            <h2 class="text-xl font-bold font-serif tracking-widest"><i class="fas fa-book-open mr-2 text-accent"></i>APP GUIDE</h2>
+        </div>
+        
+        <div class="text-sm text-muted leading-relaxed mb-4">
+            Welcome to <b>1e Mapper</b>, an authentic map drawing tool adhering to old-school cartography rules. Every map aligns to a 10ft major grid, and snaps to a 5ft sub-grid.
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+            <div class="flex flex-col gap-3">
+                <div class="text-xs font-bold text-accent tracking-widest border-b border-[var(--ui-panel-border)] pb-1">NAVIGATION & MODS</div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-hand-paper"></i></div><div><b>Pan:</b> Hold <kbd class="bg-gray-800 px-1 rounded text-white">Space</kbd></div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-arrows-alt"></i></div><div><b>Move:</b> Rotate, Resize & <br><span class="text-xs text-gray-400">Shift to Add Pt, Alt to Del Pt</span></div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn danger border border-[var(--ui-danger)] !w-8 !h-8"><i class="fas fa-eraser"></i></div><div><b>Eraser:</b> Deletes elements</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn !w-8 !h-8"><i class="fas fa-undo"></i></div><div><b>Undo:</b> <kbd class="bg-gray-800 px-1 rounded text-white">Ctrl+Z</kbd></div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn !w-8 !h-8"><i class="fas fa-camera-retro"></i></div><div><b>Export:</b> Generates PNG</div></div>
+            </div>
+            <div class="flex flex-col gap-3">
+                <div class="text-xs font-bold text-accent tracking-widest border-b border-[var(--ui-panel-border)] pb-1">DRAWING</div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-vector-square"></i></div><div><b>Room:</b> Click & drag</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fa-solid fa-grip-lines"></i></div><div><b>Corridor:</b> Smart path. Click start to end.</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-draw-polygon"></i></div><div><b>Cavern (Poly):</b> Click start to end.</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fa-solid fa-wave-square"></i></div><div><b>Stream:</b> Wavy pathing</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fa-solid fa-water"></i></div><div><b>Body of Water:</b> Liquid Area</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-bars"></i></div><div><b>Stairs:</b> Auto-links levels</div></div>
+            </div>
+            <div class="flex flex-col gap-3">
+                <div class="text-xs font-bold text-accent tracking-widest border-b border-[var(--ui-panel-border)] pb-1">FEATURES</div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-door-closed"></i></div><div><b>Door:</b> Standard</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fa-solid fa-s"></i></div><div><b>Secret Door:</b> Places "S"</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fa-solid fa-c"></i></div><div><b>Concealed Door:</b> Places "C"</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fa-regular fa-square-xmark"></i></div><div><b>Trap Door:</b> Boxed Cross</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><div class="relative flex items-center justify-center"><i class="fa-regular fa-square"></i><span class="absolute text-[10px] font-bold">s</span></div></div><div><b>Secret Trap:</b> Boxed "s"</div></div>
+                <div class="flex items-center gap-3"><div class="tool-btn bg-accent !w-8 !h-8"><i class="fas fa-font"></i></div><div><b>Text:</b> Numbering & Labels</div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settings-modal" class="fixed inset-0 modal-bg hidden items-center justify-center pointer-events-auto flex z-50">
+    <div class="glass-panel p-6 w-[450px] flex flex-col gap-4 relative">
+        <button id="btn-close-settings" class="absolute top-4 right-4 text-muted hover:text-white"><i class="fas fa-times fa-lg"></i></button>
+        <div class="flex justify-between items-center mb-2">
+            <h2 class="text-xl font-bold font-serif tracking-widest"><i class="fas fa-cog mr-2 text-accent"></i>SETTINGS</h2>
+        </div>
+
+        <div class="flex border-b border-[var(--ui-panel-border)] mb-2">
+            <div id="set-tab-map" class="tab-btn active tracking-widest text-xs">MAP SETTINGS</div>
+            <div id="set-tab-app" class="tab-btn tracking-widest text-xs">APP UI</div>
+        </div>
+        
+        <div id="set-content-map" class="flex flex-col gap-4">
+            <div>
+                <label class="block text-xs font-bold text-muted mb-1">MAP NAME</label>
+                <input type="text" id="setting-name" class="w-full" placeholder="Untitled Dungeon">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-muted mb-1">CARTOGRAPHY THEME</label>
+                <select id="setting-theme" class="w-full">
+                    <option value="bw">Black & White (1e Classic)</option>
+                    <option value="blue">Classic Blue (TSR)</option>
+                    <option value="modern">Modern Dark</option>
+                    <option value="sketched">Sketched Parchment</option>
+                </select>
+            </div>
+            <div class="flex gap-4">
+                <div class="flex-1">
+                    <label class="block text-xs font-bold text-muted mb-1">VIRTUAL WIDTH (ft)</label>
+                    <input type="number" id="setting-width" step="10" class="w-full">
+                </div>
+                <div class="flex-1">
+                    <label class="block text-xs font-bold text-muted mb-1">VIRTUAL HEIGHT (ft)</label>
+                    <input type="number" id="setting-height" step="10" class="w-full">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-muted mb-1">GLOBAL FONT FAMILY</label>
+                <select id="setting-font" class="w-full">
+                    <option value="'Courier Prime', monospace">Courier (Typewriter)</option>
+                    <option value="'Cinzel', serif">Cinzel (Fantasy Serif)</option>
+                    <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
+                </select>
+            </div>
+            <button class="tool-btn danger border border-[var(--ui-danger)] w-full mt-2 !h-auto py-2 font-bold tracking-wider" id="btn-clear">
+                <i class="fas fa-trash-alt mr-2"></i> WIPE ENTIRE MAP
+            </button>
+        </div>
+
+        <div id="set-content-app" class="hidden flex flex-col gap-4">
+            <div>
+                <label class="block text-xs font-bold text-muted mb-1">APPLICATION UI THEME</label>
+                <select id="setting-ui-theme" class="w-full">
+                    <option value="standard">Standard B&W</option>
+                    <option value="earth">Earth (Tan/Brown/Orange)</option>
+                    <option value="terminal">Retro Terminal (Green)</option>
+                </select>
+            </div>
+            <p class="text-xs text-muted leading-relaxed">Changes the style of the floating interface panels, buttons, and tools.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Import Options Modal -->
+<div id="import-modal" class="fixed inset-0 modal-bg hidden items-center justify-center pointer-events-auto flex z-50">
+    <div class="glass-panel p-6 w-[400px] flex flex-col gap-4 relative">
+        <h2 class="text-xl font-bold font-serif tracking-widest border-b border-[var(--ui-panel-border)] pb-2"><i class="fas fa-file-import mr-2 text-accent"></i>IMPORT MAP</h2>
+        <p class="text-sm text-muted">How would you like to load this map data?</p>
+        <div id="import-level-selection" class="hidden flex flex-col gap-2 max-h-32 overflow-y-auto p-2 rounded-md" style="background: rgba(0,0,0,0.3); border: 1px solid var(--ui-panel-border);"></div>
+
+        <button id="btn-import-replace" class="tool-btn bg-accent hover-bg-accent-light !w-full !h-auto py-2 font-bold tracking-widest text-sm text-white">
+            <i class="fas fa-sync-alt mr-2"></i> WIPE & REPLACE MAP
+        </button>
+        <button id="btn-import-new-level" class="tool-btn !w-full !h-auto py-2 border border-[var(--ui-panel-border)] hover:bg-[var(--ui-bg-hover)] text-sm font-bold">
+            <i class="fas fa-layer-group mr-2"></i> ADD AS NEW LEVEL(S)
+        </button>
+        <button id="btn-import-merge" class="tool-btn !w-full !h-auto py-2 border border-[var(--ui-panel-border)] hover:bg-[var(--ui-bg-hover)] text-sm font-bold">
+            <i class="fas fa-object-group mr-2"></i> MERGE INTO CURRENT LEVEL
+        </button>
+        <div class="divider"></div>
+        <button id="btn-import-cancel" class="tool-btn danger !w-full !h-auto py-2 border border-[var(--ui-danger)] text-sm font-bold">CANCEL</button>
+    </div>
+</div>
+
+<!-- Export Studio Modal -->
+<div id="export-modal" class="fixed inset-0 modal-bg hidden items-center justify-center pointer-events-auto flex z-50">
+    <div class="glass-panel p-6 w-[90vw] h-[90vh] flex flex-col md:flex-row gap-6 relative">
+        <button id="btn-close-export-x" class="absolute top-4 right-6 text-muted hover:text-white z-50"><i class="fas fa-times fa-lg"></i></button>
+        
+        <div class="w-full md:w-80 flex flex-col gap-4 overflow-y-auto pr-2 pt-2">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-xl font-bold font-serif tracking-widest"><i class="fas fa-camera-retro mr-2 text-accent"></i>EXPORT STUDIO</h2>
+            </div>
+            
+            <div class="p-3 rounded-md" style="background: rgba(0,0,0,0.3); border: 1px solid var(--ui-panel-border);">
+                <label class="flex items-center gap-2 text-sm font-bold mb-2 cursor-pointer">
+                    <input type="checkbox" id="exp-inc-title" checked> Include Title
+                </label>
+                <input type="text" id="exp-title-text" class="w-full text-sm" placeholder="Map Title">
+            </div>
+
+            <div class="p-3 rounded-md" style="background: rgba(0,0,0,0.3); border: 1px solid var(--ui-panel-border);">
+                <label class="block text-xs font-bold text-muted mb-1">LEGEND / KEY POSITION</label>
+                <select id="exp-key-pos" class="w-full text-sm">
+                    <option value="none">None</option>
+                    <option value="bottom" selected>Bottom</option>
+                    <option value="right">Right Side</option>
+                </select>
+            </div>
+
+            <div class="flex gap-4">
+                <div class="flex-1">
+                    <label class="block text-xs font-bold text-muted mb-1">MARGIN (px)</label>
+                    <input type="number" id="exp-margin" value="40" min="0" step="10" class="w-full text-sm">
+                </div>
+                <div class="flex-1">
+                    <label class="block text-xs font-bold text-muted mb-1">BORDER</label>
+                    <select id="exp-border" class="w-full text-sm">
+                        <option value="none">None</option>
+                        <option value="solid" selected>Solid</option>
+                        <option value="double">Double</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-md" style="background: rgba(0,0,0,0.3); border: 1px solid var(--ui-panel-border);">
+                <label class="block text-xs font-bold text-muted mb-1">EXPORT SCALE</label>
+                <div class="flex gap-2">
+                    <select id="exp-scale" class="flex-1 text-sm">
+                        <option value="1" selected>1x (normal)</option>
+                        <option value="2">2x</option>
+                        <option value="3">3x</option>
+                        <option value="4">4x</option>
+                        <option value="custom">Custom…</option>
+                    </select>
+                    <input type="number" id="exp-scale-custom" value="2" min="1" step="1" class="w-24 text-sm hidden" title="Custom export scale (1–10)">
+                </div>
+                <div class="text-xs text-muted mt-2 leading-snug">
+                    Affects downloaded PNG resolution only (preview stays 1x).
+                </div>
+            </div>
+
+            <div class="flex-grow"></div>
+            
+            <button id="btn-exec-export" class="tool-btn bg-accent hover-bg-accent-light !w-full !h-auto py-3 font-bold tracking-widest text-lg shadow-lg">
+                <i class="fas fa-download mr-2"></i> DOWNLOAD PNG
+            </button>
+            <button id="btn-close-export" class="tool-btn !w-full !h-auto py-2 border border-gray-500 hover:bg-gray-800 text-gray-300">CANCEL</button>
+        </div>
+
+        <div class="flex-1 checkerboard-bg rounded-md border border-[var(--ui-panel-border)] relative overflow-hidden flex items-center justify-center p-4">
+            <span class="absolute top-2 left-2 text-xs font-bold text-muted tracking-widest z-10">LIVE PREVIEW</span>
+            <canvas id="previewCanvas" class="max-w-full max-h-full object-contain shadow-2xl transition-transform" style="background: transparent;"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const CELL_SIZE = 20; 
+    const SUB_GRID = 10;  
+    
+    let dungeon = {
+        levels: [ { id: Date.now(), name: 'Level 1', layers: [] } ],
+        activeLevelId: null, activeLayerId: null
+    };
+
+    let uiTab = 'layers'; 
+    let currentTool = 'move';
+    let lastClickTime = 0; 
+    
+    let panX = 0, panY = 0; let scale = 1;
+    let isPanning = false, isDrawing = false;
+    let startX = 0, startY = 0; let lastMouseX = 0, lastMouseY = 0;
+    
+    let currentPoly = []; let previewElement = null; let hoverPos = null;
+    let hoverVertexIndex = -1;
+
+    let selectedElement = null; let isDraggingEl = false; let isResizing = false;
+    let dragVertexIndex = null;
+    let isPointEditMode = false;
+    let pointEditActiveEnd = 'end'; // 'start' | 'end' (open paths only)
+    let resizeHandle = null; let dragStartWorld = {x: 0, y: 0}; let dragStartCoords = null; let dragLinkedEls = []; 
+    let editingTextEl = null;
+
+    let history = []; let historyIndex = -1; const MAX_HISTORY = 20;
+
+    const THEMES = {
+        'bw': { name: 'Black & White', bg: '#000000', mapBg: '#080808', voidGrid: 'rgba(255,255,255,0.08)', floor: '#ffffff', grid: '#000000', subGrid: '#aaaaaa', line: '#000000', stream: '#ffffff', streamLine: '#000000', textOutline: '#ffffff', border: '#ffffff', keyBg: '#ffffff', keyText: '#000000' },
+        'blue': { name: 'Classic Blue', bg: '#2b5b84', mapBg: '#346b9c', voidGrid: 'rgba(255,255,255,0.15)', floor: '#ffffff', grid: '#88b5dd', subGrid: '#cde0f5', line: '#1e4870', stream: '#ffffff', streamLine: '#1e4870', textOutline: '#ffffff', border: '#ffffff', keyBg: '#ffffff', keyText: '#1e4870' },
+        'modern': { name: 'Modern Dark', bg: '#121212', mapBg: '#1e1e1e', voidGrid: 'rgba(255,255,255,0.05)', floor: '#2a2a2a', grid: '#000000', subGrid: '#333333', line: '#bbbbbb', stream: '#4a7abc', streamLine: '#1e3a5f', textOutline: '#121212', border: '#bbbbbb', keyBg: '#1e1e1e', keyText: '#bbbbbb' },
+        'sketched': { name: 'Sketched Parchment', bg: '#d7ceb2', mapBg: '#e6dfc8', voidGrid: 'rgba(0,0,0,0.05)', floor: '#fcf8eb', grid: '#d1c7a3', subGrid: '#e8e1cd', line: '#4a412a', stream: '#4a412a', streamLine: '#ffffff', textOutline: '#fcf8eb', border: '#4a412a', keyBg: '#fcf8eb', keyText: '#4a412a' }
+    };
+
+    let settings = { mapName: 'Dungeon Level 1', theme: 'bw', mapWidthFt: 425, mapHeightFt: 550, font: "'Courier Prime', monospace", uiTheme: 'standard' };
+
+    // --- JSON robustness helpers (import/export/migrations) ---
+    const APP_ID = 'Dungeon_Mapper_1e';
+    const DATA_VERSION = 2;
+    let __idCounter = 0;
+    function genId() {
+        __idCounter = (__idCounter + 1) % 1_000_000;
+        return Date.now() + __idCounter;
+    }
+    function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+    function clampNumber(n, fallback, min = -Infinity, max = Infinity) {
+        const x = Number(n);
+        if (!Number.isFinite(x)) return fallback;
+        return Math.min(max, Math.max(min, x));
+    }
+    function safeString(s, fallback = '') {
+        return (typeof s === 'string' && s.trim() !== '') ? s : fallback;
+    }
+
+    function ordinal(n) {
+        const x = Math.trunc(Number(n));
+        if (!Number.isFinite(x)) return `${n}th`;
+        const mod100 = x % 100;
+        if (mod100 >= 11 && mod100 <= 13) return `${x}th`;
+        const mod10 = x % 10;
+        if (mod10 === 1) return `${x}st`;
+        if (mod10 === 2) return `${x}nd`;
+        if (mod10 === 3) return `${x}rd`;
+        return `${x}th`;
+    }
+
+    const TYPED_LAYER_SPECS = [
+        { key: 'rooms', name: 'Rooms & Corridors' },
+        { key: 'water', name: 'Water' },
+        { key: 'features', name: 'Features (Doors/Traps/etc)' },
+        { key: 'text', name: 'Text' },
+    ];
+    function getDefaultTypedLayers() {
+        return TYPED_LAYER_SPECS.map(spec => ({ id: genId(), key: spec.key, name: spec.name, visible: true, elements: [] }));
+    }
+    function getLayerKeyForElementType(type) {
+        if (type === 'text') return 'text';
+        if (type === 'stream' || type === 'water_body') return 'water';
+        if (['door', 'secret_door', 'concealed_door', 'trap_door', 'secret_trap', 'stairs_up', 'stairs_down'].includes(type)) return 'features';
+        // Default bucket: floors/paths (rooms/corridors/contours)
+        return 'rooms';
+    }
+    function ensureTypedLayers(level) {
+        if (!level) return level;
+        const existing = Array.isArray(level.layers) ? level.layers.filter(isPlainObject) : [];
+
+        // Collect all elements from any pre-existing layers.
+        const allElements = [];
+        existing.forEach(l => {
+            const els = Array.isArray(l.elements) ? l.elements : [];
+            els.forEach(e => { if (isPlainObject(e) && typeof e.type === 'string') allElements.push(e); });
+        });
+
+        // Determine visibility defaults: if a matching typed layer already exists, carry its visibility forward.
+        const visByKey = new Map();
+        existing.forEach(l => {
+            const k = safeString(l.key, '');
+            if (k) visByKey.set(k, typeof l.visible === 'boolean' ? l.visible : true);
+        });
+
+        const typed = TYPED_LAYER_SPECS.map(spec => ({
+            id: genId(),
+            key: spec.key,
+            name: spec.name,
+            visible: visByKey.has(spec.key) ? visByKey.get(spec.key) : true,
+            elements: []
+        }));
+
+        const byKey = new Map(typed.map(l => [l.key, l]));
+        allElements.forEach(el => {
+            const k = getLayerKeyForElementType(el.type);
+            byKey.get(k)?.elements.push(el);
+        });
+
+        level.layers = typed;
+        return level;
+    }
+
+    function getLayerByKey(level, key) {
+        const lvl = level || null;
+        if (!lvl || !Array.isArray(lvl.layers)) return null;
+        return lvl.layers.find(l => l && l.key === key) || null;
+    }
+
+    function getLayerForElementTypeOnLevel(level, type) {
+        const key = getLayerKeyForElementType(type);
+        return getLayerByKey(level, key);
+    }
+    function normalizeDungeon(inDungeon) {
+        // Accept: {levels, activeLevelId, activeLayerId} or legacy {layers, activeLayerId}
+        let d = inDungeon;
+        if (!isPlainObject(d)) d = {};
+        if (!Array.isArray(d.levels) && Array.isArray(d.layers)) {
+            d = { levels: [{ id: genId(), name: `${ordinal(1)} Level`, layers: d.layers }], activeLevelId: null, activeLayerId: d.activeLayerId || null };
+        }
+        if (!Array.isArray(d.levels)) d.levels = [];
+        if (d.levels.length === 0) {
+            const lvlId = genId();
+            d.levels = [{ id: lvlId, name: `${ordinal(1)} Level`, layers: getDefaultTypedLayers() }];
+            d.activeLevelId = lvlId;
+            d.activeLayerId = d.levels[0].layers[0].id;
+        }
+        // Normalize each level/layer
+        d.levels = d.levels
+            .filter(lvl => isPlainObject(lvl))
+            .map((lvl, li) => {
+                const lvlId = Number.isFinite(Number(lvl.id)) ? Number(lvl.id) : genId();
+                const outLvl = {
+                    id: lvlId,
+                    // Enforced below to ensure consistent ordinal naming.
+                    name: safeString(lvl.name, `${ordinal(li + 1)} Level`),
+                    layers: Array.isArray(lvl.layers) ? lvl.layers : []
+                };
+                // Normalize layers shallowly first (so we can migrate elements), then enforce typed layers.
+                outLvl.layers = outLvl.layers
+                    .filter(lyr => isPlainObject(lyr))
+                    .map((lyr) => ({
+                        id: Number.isFinite(Number(lyr.id)) ? Number(lyr.id) : genId(),
+                        key: safeString(lyr.key, ''),
+                        name: safeString(lyr.name, ''),
+                        visible: typeof lyr.visible === 'boolean' ? lyr.visible : true,
+                        elements: Array.isArray(lyr.elements) ? lyr.elements : []
+                    }));
+                ensureTypedLayers(outLvl);
+                // Always enforce ordinal level names regardless of imported/custom names.
+                outLvl.name = `${ordinal(li + 1)} Level`;
+                return outLvl;
+            });
+
+        const levelIds = new Set(d.levels.map(l => l.id));
+        if (!levelIds.has(d.activeLevelId)) d.activeLevelId = d.levels[0].id;
+        const activeLevel = d.levels.find(l => l.id === d.activeLevelId) || d.levels[0];
+        const layerIds = new Set((activeLevel?.layers || []).map(l => l.id));
+        if (!layerIds.has(d.activeLayerId)) d.activeLayerId = activeLevel.layers[0]?.id ?? null;
+        return d;
+    }
+    function normalizeSettings(inSettings) {
+        const s = isPlainObject(inSettings) ? inSettings : {};
+        const out = {
+            ...settings,
+            ...s,
+            mapName: safeString(s.mapName, settings.mapName),
+            theme: safeString(s.theme, settings.theme),
+            uiTheme: safeString(s.uiTheme, settings.uiTheme),
+            font: safeString(s.font, settings.font),
+            mapWidthFt: clampNumber(s.mapWidthFt, settings.mapWidthFt, 10, 50_000),
+            mapHeightFt: clampNumber(s.mapHeightFt, settings.mapHeightFt, 10, 50_000),
+        };
+        if (!THEMES[out.theme]) out.theme = settings.theme;
+        return out;
+    }
+    function unpackImportObject(obj) {
+        // Accept:
+        // - new wrapper: {app, version, dungeon, settings}
+        // - dungeon-only: {levels,...}
+        // - legacy: {layers,...}
+        if (!isPlainObject(obj)) return { dungeon: normalizeDungeon({}), settings: null, rawDungeonCandidate: null };
+        if (isPlainObject(obj.dungeon) || Array.isArray(obj.dungeon?.levels) || Array.isArray(obj.dungeon?.layers)) {
+            return { dungeon: normalizeDungeon(obj.dungeon), settings: isPlainObject(obj.settings) ? obj.settings : null, rawDungeonCandidate: obj.dungeon };
+        }
+        if (Array.isArray(obj.levels) || Array.isArray(obj.layers)) {
+            return { dungeon: normalizeDungeon(obj), settings: null, rawDungeonCandidate: obj };
+        }
+        // Some people might export just an array of levels.
+        if (Array.isArray(obj) && obj.length > 0) {
+            return { dungeon: normalizeDungeon({ levels: obj }), settings: null, rawDungeonCandidate: { levels: obj } };
+        }
+        return { dungeon: normalizeDungeon({}), settings: null, rawDungeonCandidate: null };
+    }
+    function makeExportPayload() {
+        return {
+            app: APP_ID,
+            version: DATA_VERSION,
+            exportedAt: new Date().toISOString(),
+            dungeon,
+            settings
+        };
+    }
+
+    function downloadBlob(filename, blob) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    const UNDO_STATE_KEY = '1eMapper_UndoState';
+    function persistUndoState() {
+        try {
+            const h = Array.isArray(history) ? history.slice(-MAX_HISTORY) : [];
+            let idx = Number.isFinite(Number(historyIndex)) ? Number(historyIndex) : (h.length - 1);
+            idx = Math.max(-1, Math.min(h.length - 1, idx));
+            localStorage.setItem(UNDO_STATE_KEY, JSON.stringify({ history: h, historyIndex: idx }));
+        } catch(e) {}
+    }
+    function loadUndoState() {
+        try {
+            const raw = localStorage.getItem(UNDO_STATE_KEY);
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            const h = Array.isArray(parsed?.history) ? parsed.history.filter(s => typeof s === 'string' && s.trim() !== '') : null;
+            if (!h || h.length === 0) return false;
+            let idx = Number.isFinite(Number(parsed?.historyIndex)) ? Number(parsed.historyIndex) : (h.length - 1);
+            idx = Math.max(0, Math.min(h.length - 1, idx));
+            history = h.slice(-MAX_HISTORY);
+            historyIndex = Math.min(idx, history.length - 1);
+            dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
+            // Keep 1eMapper_Data in sync for compatibility.
+            localStorage.setItem('1eMapper_Data', history[historyIndex]);
+            return true;
+        } catch(e) {
+            return false;
+        }
+    }
+
+    try {
+        const loadedUndo = loadUndoState();
+        if (!loadedUndo) {
+            const savedData = localStorage.getItem('1eMapper_Data');
+            if (savedData) {
+                const parsed = JSON.parse(savedData);
+                const unpacked = unpackImportObject(parsed);
+                dungeon = unpacked.dungeon;
+            }
+        }
+        const savedSettings = localStorage.getItem('1eMapper_Settings');
+        if (savedSettings) settings = normalizeSettings(JSON.parse(savedSettings));
+        if (!settings.uiTheme) settings.uiTheme = 'standard';
+    } catch(e) {}
+
+    document.body.className = `theme-${settings.uiTheme}`;
+    let currentTheme = THEMES[settings.theme];
+    let streamPattern = null;
+
+    function pushHistory() {
+        dungeon = normalizeDungeon(dungeon);
+        const stateStr = JSON.stringify(dungeon);
+        if(historyIndex >= 0 && history[historyIndex] === stateStr) return; 
+        history = history.slice(0, historyIndex + 1);
+        history.push(stateStr);
+        if(history.length > MAX_HISTORY) history.shift();
+        historyIndex = history.length - 1;
+        localStorage.setItem('1eMapper_Data', stateStr);
+        persistUndoState();
+    }
+    function undo() {
+        if(historyIndex > 0) {
+            historyIndex--; dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
+            selectedElement = null; editingTextEl = null; dragLinkedEls = [];
+            syncMovePanelUI();
+            renderStackUI(); render(); localStorage.setItem('1eMapper_Data', history[historyIndex]); persistUndoState();
+        }
+    }
+    function redo() {
+        if(historyIndex < history.length - 1) {
+            historyIndex++; dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
+            selectedElement = null; editingTextEl = null; dragLinkedEls = [];
+            syncMovePanelUI();
+            renderStackUI(); render(); localStorage.setItem('1eMapper_Data', history[historyIndex]); persistUndoState();
+        }
+    }
+    if (historyIndex < 0 || history.length === 0) pushHistory();
+
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; updateStreamPattern(); render(); }
+    window.addEventListener('resize', resizeCanvas);
+
+    function initCamera() {
+        const mapW = (settings.mapWidthFt / 10) * CELL_SIZE; const mapH = (settings.mapHeightFt / 10) * CELL_SIZE;
+        panX = (canvas.width - mapW) / 2; panY = (canvas.height - mapH) / 2; scale = 1;
+    }
+
+    function updateStreamPattern() {
+        const sCanvas = document.createElement('canvas'); sCanvas.width = 40; sCanvas.height = 40;
+        const sCtx = sCanvas.getContext('2d');
+        sCtx.fillStyle = currentTheme.stream; sCtx.fillRect(0,0,40,40);
+        sCtx.strokeStyle = currentTheme.streamLine; sCtx.lineWidth = 1.5; sCtx.beginPath();
+        for(let i=5; i<40; i+=10) { sCtx.moveTo(0, i); sCtx.bezierCurveTo(10, i-5, 20, i+5, 40, i); }
+        sCtx.stroke(); streamPattern = ctx.createPattern(sCanvas, 'repeat');
+    }
+
+    function getUiColorVar(name, fallback) {
+        const value = getComputedStyle(document.body).getPropertyValue(name).trim();
+        return value || fallback;
+    }
+
+    function getOverlayPalette() {
+        const accent = getUiColorVar('--ui-accent', '#3b82f6');
+        const danger = getUiColorVar('--ui-danger', '#ef4444');
+        const handleFill = (settings.theme === 'modern') ? '#ffffff' : '#111111';
+        return {
+            active: accent,
+            secondary: danger,
+            previewStroke: accent,
+            previewUnderlay: currentTheme.streamLine,
+            pathGuide: accent,
+            handleFill,
+            endpointStart: accent,
+            endpointEnd: danger
+        };
+    }
+
+    const stackList = document.getElementById('stack-list');
+    const tabLayersBtn = document.getElementById('tab-layers'); const tabLevelsBtn = document.getElementById('tab-levels');
+
+    function getActiveLevel() { return dungeon.levels.find(l => l.id === dungeon.activeLevelId); }
+    function getActiveLayer() { const lvl = getActiveLevel(); return lvl ? lvl.layers.find(l => l.id === dungeon.activeLayerId) : null; }
+
+    tabLayersBtn.onclick = () => { uiTab = 'layers'; tabLayersBtn.classList.add('active'); tabLevelsBtn.classList.remove('active'); renderStackUI(); };
+    tabLevelsBtn.onclick = () => { uiTab = 'levels'; tabLevelsBtn.classList.add('active'); tabLayersBtn.classList.remove('active'); renderStackUI(); };
+
+    let dragSrcEl = null;
+    function handleDragStart(e) { dragSrcEl = this; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/html', this.innerHTML); this.classList.add('opacity-50'); }
+    function handleDragOver(e) { e.preventDefault(); this.classList.add('drag-over'); return false; }
+    function handleDragLeave(e) { this.classList.remove('drag-over'); }
+    function handleDrop(e) {
+        e.stopPropagation(); this.classList.remove('drag-over');
+        if (dragSrcEl !== this) {
+            const srcId = parseInt(dragSrcEl.dataset.id); const tgtId = parseInt(this.dataset.id);
+            if (uiTab === 'levels') {
+                const srcIdx = dungeon.levels.findIndex(l => l.id === srcId); const tgtIdx = dungeon.levels.findIndex(l => l.id === tgtId);
+                const [moved] = dungeon.levels.splice(srcIdx, 1); dungeon.levels.splice(tgtIdx, 0, moved);
+            } else {
+                const lvl = getActiveLevel(); const srcIdx = lvl.layers.findIndex(l => l.id === srcId); const tgtIdx = lvl.layers.findIndex(l => l.id === tgtId);
+                const [moved] = lvl.layers.splice(srcIdx, 1); lvl.layers.splice(tgtIdx, 0, moved);
+            }
+            pushHistory(); renderStackUI(); render();
+        }
+        return false;
+    }
+    function handleDragEnd(e) { this.classList.remove('opacity-50'); document.querySelectorAll('.list-item').forEach(el => el.classList.remove('drag-over')); }
+
+    function renderStackUI() {
+        stackList.innerHTML = '';
+        const stackControls = document.getElementById('stack-controls');
+        if (stackControls) stackControls.classList.toggle('hidden', uiTab !== 'levels');
+        let items = uiTab === 'levels' ? dungeon.levels : (getActiveLevel()?.layers || []);
+        
+        [...items].reverse().forEach(item => {
+            const el = document.createElement('div'); 
+            el.className = `list-item ${ (uiTab==='levels' ? dungeon.activeLevelId : dungeon.activeLayerId) === item.id ? 'active' : ''}`;
+            el.draggable = true; el.dataset.id = item.id;
+            
+            el.addEventListener('dragstart', handleDragStart); el.addEventListener('dragover', handleDragOver);
+            el.addEventListener('dragleave', handleDragLeave); el.addEventListener('drop', handleDrop); el.addEventListener('dragend', handleDragEnd);
+
+            if (uiTab === 'layers') {
+                const eye = document.createElement('i'); eye.className = `item-icon fas ${item.visible ? 'fa-eye' : 'fa-eye-slash'}`;
+                eye.onclick = (e) => { e.stopPropagation(); item.visible = !item.visible; pushHistory(); renderStackUI(); render(); };
+                el.appendChild(eye);
+            } else {
+                const icon = document.createElement('i'); icon.className = `fas fa-layer-group text-muted mr-1`;
+                el.appendChild(icon);
+            }
+
+            const name = document.createElement('span'); name.className = 'flex-1 text-sm truncate select-none'; name.innerText = item.name;
+            el.appendChild(name);
+
+            // Layer names are fixed (typed layers) — no rename UI.
+
+            el.onclick = (e) => { 
+                if (e.target.tagName === 'I') return;
+                if(uiTab === 'levels') { dungeon.activeLevelId = item.id; dungeon.activeLayerId = getActiveLevel().layers[0]?.id; } 
+                else { dungeon.activeLayerId = item.id; }
+                selectedElement = null; renderStackUI(); render(); 
+            };
+            
+            stackList.appendChild(el);
+        });
+    }
+
+    document.getElementById('btn-add-stack').onclick = () => {
+        if (uiTab === 'levels') {
+            const actLvl = getActiveLevel();
+            const newLvl = { id: Date.now(), name: `${ordinal(dungeon.levels.length + 1)} Level`, layers: getDefaultTypedLayers() };
+            
+            if (actLvl) {
+                actLvl.layers.forEach(l => {
+                    l.elements.filter(e => e.type === 'stairs_down').forEach(st => {
+                        let offset_x = Math.abs(st.w) > Math.abs(st.h) ? st.w : 0;
+                        let offset_y = Math.abs(st.w) > Math.abs(st.h) ? 0 : st.h;
+                        newLvl.layers[0].elements.push({ type: 'stairs_up', x: st.x + offset_x, y: st.y + offset_y, w: st.w, h: st.h, linkId: st.linkId });
+                    });
+                });
+            }
+            dungeon.levels.push(newLvl); dungeon.activeLevelId = newLvl.id; dungeon.activeLayerId = newLvl.layers[0].id;
+        } else {
+            // Typed layers are fixed per level.
+            return;
+        }
+        selectedElement = null; pushHistory(); renderStackUI(); render();
+    };
+    
+    document.getElementById('btn-dup-stack').onclick = () => {
+        if (uiTab === 'levels') {
+            const actLvl = getActiveLevel(); if(!actLvl) return;
+            const newLvl = JSON.parse(JSON.stringify(actLvl)); newLvl.id = Date.now(); newLvl.name = `${actLvl.name} (Copy)`;
+            // Re-id typed layers deterministically.
+            newLvl.layers = getDefaultTypedLayers().map((lyr, idx) => ({
+                ...lyr,
+                visible: typeof actLvl.layers?.[idx]?.visible === 'boolean' ? actLvl.layers[idx].visible : true,
+                elements: Array.isArray(actLvl.layers?.[idx]?.elements) ? JSON.parse(JSON.stringify(actLvl.layers[idx].elements)) : []
+            }));
+            dungeon.levels.push(newLvl); dungeon.activeLevelId = newLvl.id; dungeon.activeLayerId = newLvl.layers[0].id;
+        } else {
+            // Typed layers are fixed per level.
+            return;
+        }
+        selectedElement = null; pushHistory(); renderStackUI(); render();
+    };
+
+    document.getElementById('btn-del-stack').onclick = () => {
+        if (uiTab === 'levels') {
+            if(dungeon.levels.length <= 1) return alert("Cannot delete the only level.");
+            if(confirm("Delete this entire level?")) {
+                dungeon.levels = dungeon.levels.filter(l => l.id !== dungeon.activeLevelId);
+                dungeon.activeLevelId = dungeon.levels[dungeon.levels.length - 1].id; dungeon.activeLayerId = getActiveLevel().layers[0].id;
+            }
+        } else {
+            // Typed layers are fixed per level.
+            return;
+        }
+        selectedElement = null; pushHistory(); renderStackUI(); render();
+    };
+
+    const helpModal = document.getElementById('help-modal');
+    document.getElementById('btn-help').onclick = () => helpModal.classList.remove('hidden');
+    document.getElementById('btn-close-help').onclick = () => helpModal.classList.add('hidden');
+
+    function snap(value) { return Math.round(value / SUB_GRID) * SUB_GRID; }
+    function screenToWorld(clientX, clientY) {
+        return { x: snap((clientX - panX) / scale), y: snap((clientY - panY) / scale), rawX: (clientX - panX) / scale, rawY: (clientY - panY) / scale };
+    }
+    
+    function normalizeRect(el) {
+        if (!el || el.w === undefined) return el;
+        if (el.type === 'stairs_up' || el.type === 'stairs_down') return el;
+        if (el.w < 0) { el.x += el.w; el.w = Math.abs(el.w); }
+        if (el.h < 0) { el.y += el.h; el.h = Math.abs(el.h); }
+        if (el.type === 'rect') {
+            const maxR = Math.max(0, Math.min(el.w, el.h) / 2);
+            const r = Number(el.r);
+            el.r = Number.isFinite(r) ? Math.max(0, Math.min(maxR, r)) : 0;
+        }
+        if (el.type === 'ngon') {
+            const s = Math.trunc(Number(el.sides));
+            el.sides = Number.isFinite(s) ? Math.max(3, Math.min(12, s)) : 6;
+        }
+        return el;
+    }
+
+    function getCentroid(points) { let cx = 0, cy = 0; points.forEach(p => { cx += p.x; cy += p.y; }); return { x: cx / points.length, y: cy / points.length }; }
+
+    function getElementCenter(el) {
+        if (el.points) return getCentroid(el.points);
+        if (['door', 'secret_door', 'concealed_door', 'text'].includes(el.type)) return {x: el.x, y: el.y}; 
+        let w = el.w || CELL_SIZE; let h = el.h || CELL_SIZE;
+        return {x: el.x + w/2, y: el.y + h/2};
+    }
+
+    function rotatePoly(points, centroid, angle) {
+        return points.map(p => {
+            const dx = p.x - centroid.x; const dy = p.y - centroid.y;
+            return { x: centroid.x + dx * Math.cos(angle) - dy * Math.sin(angle), y: centroid.y + dx * Math.sin(angle) + dy * Math.cos(angle) };
+        });
+    }
+
+    function ensureClockwise(pts) {
+        let sum = 0; for (let i = 0; i < pts.length; i++) { let p1 = pts[i]; let p2 = pts[(i + 1) % pts.length]; sum += (p2.x - p1.x) * (p2.y + p1.y); }
+        if (sum > 0) pts.reverse(); return pts;
+    }
+
+    function syncLinkedStairs(movedEl, linkedEl) {
+        let offset_x = Math.abs(movedEl.w) > Math.abs(movedEl.h) ? movedEl.w : 0;
+        let offset_y = Math.abs(movedEl.w) > Math.abs(movedEl.h) ? 0 : movedEl.h;
+        linkedEl.w = movedEl.w;
+        linkedEl.h = movedEl.h;
+        if (movedEl.type === 'stairs_down' && linkedEl.type === 'stairs_up') {
+            linkedEl.x = movedEl.x + offset_x;
+            linkedEl.y = movedEl.y + offset_y;
+        } else if (movedEl.type === 'stairs_up' && linkedEl.type === 'stairs_down') {
+            linkedEl.x = movedEl.x - offset_x;
+            linkedEl.y = movedEl.y - offset_y;
+        }
+    }
+
+    function getProjectedPoint(startP, targetP, allowDiag) {
+        let dx = targetP.x - startP.x; let dy = targetP.y - startP.y;
+        if (dx === 0 && dy === 0) return {x: startP.x, y: startP.y};
+        let angle = Math.atan2(dy, dx);
+        let snapAngleIncrement = allowDiag ? (Math.PI / 4) : (Math.PI / 2);
+        let snappedAngle = Math.round(angle / snapAngleIncrement) * snapAngleIncrement;
+        let cosA = Math.cos(snappedAngle); let sinA = Math.sin(snappedAngle);
+        let projectedDist = (dx * cosA) + (dy * sinA); 
+        return { x: snap(startP.x + cosA * projectedDist), y: snap(startP.y + sinA * projectedDist) };
+    }
+
+    function addCorridorToPath(path, points, wStr, wDiag) {
+        if(points.length < 2) return;
+        for(let i=1; i<points.length-1; i++) { let p = points[i]; let maxW = Math.max(wStr, wDiag); path.rect(p.x - maxW/2, p.y - maxW/2, maxW, maxW); }
+        for(let i=0; i<points.length-1; i++) {
+            let p1 = points[i]; let p2 = points[i+1];
+            let dx = Math.abs(p2.x - p1.x); let dy = Math.abs(p2.y - p1.y);
+            let isDiag = (dx > 0 && dy > 0); let w = isDiag ? wDiag : wStr;
+            let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+            let nx = Math.sin(angle) * (w/2); let ny = -Math.cos(angle) * (w/2);
+            path.moveTo(p1.x + nx, p1.y + ny); path.lineTo(p2.x + nx, p2.y + ny);
+            path.lineTo(p2.x - nx, p2.y - ny); path.lineTo(p1.x - nx, p1.y - ny);
+        }
+    }
+
+    function addWavyLineToPath(path, points) {
+        if(points.length < 2) return;
+        path.moveTo(points[0].x, points[0].y);
+        let amp = 3; let freq = 15;
+        for (let i = 0; i < points.length - 1; i++) {
+            let p1 = points[i]; let p2 = points[i+1];
+            let dx = p2.x - p1.x; let dy = p2.y - p1.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            let angle = Math.atan2(dy, dx);
+            let nx = -Math.sin(angle); let ny = Math.cos(angle);
+            let steps = Math.max(1, Math.ceil(dist / 4));
+            for(let s = 1; s <= steps; s++) {
+                let t = s / steps; let cx = p1.x + dx * t; let cy = p1.y + dy * t;
+                let wave = Math.sin((t * dist) / freq * Math.PI * 2) * amp;
+                path.lineTo(cx + nx * wave, cy + ny * wave);
+            }
+        }
+    }
+
+    function addSmoothLineToPath(path, points) {
+        if (!points || points.length < 2) return;
+        path.moveTo(points[0].x, points[0].y);
+        // Catmull-Rom to Bezier (uniform). Endpoints are clamped.
+        for (let i = 0; i < points.length - 1; i++) {
+            const p0 = points[i - 1] || points[i];
+            const p1 = points[i];
+            const p2 = points[i + 1];
+            const p3 = points[i + 2] || p2;
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = p1.y + (p2.y - p0.y) / 6;
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = p2.y - (p3.y - p1.y) / 6;
+            path.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+        }
+    }
+
+    function addRoundedRectToPath(path, x, y, w, h, r) {
+        const rr = Math.max(0, Math.min(Number.isFinite(r) ? r : 0, Math.min(w, h) / 2));
+        if (rr <= 0) {
+            path.moveTo(x, y);
+            path.lineTo(x + w, y);
+            path.lineTo(x + w, y + h);
+            path.lineTo(x, y + h);
+            path.closePath();
+            return;
+        }
+        path.moveTo(x + rr, y);
+        path.lineTo(x + w - rr, y);
+        path.arcTo(x + w, y, x + w, y + rr, rr);
+        path.lineTo(x + w, y + h - rr);
+        path.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+        path.lineTo(x + rr, y + h);
+        path.arcTo(x, y + h, x, y + h - rr, rr);
+        path.lineTo(x, y + rr);
+        path.arcTo(x, y, x + rr, y, rr);
+        path.closePath();
+    }
+
+    function addDiamondToPath(path, x, y, w, h) {
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        path.moveTo(cx, y);
+        path.lineTo(x + w, cy);
+        path.lineTo(cx, y + h);
+        path.lineTo(x, cy);
+        path.closePath();
+    }
+
+    function addOvalToPath(path, x, y, w, h) {
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        path.ellipse(cx, cy, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+        path.closePath();
+    }
+
+    function addNgonToPath(path, x, y, w, h, sides, rotation = 0) {
+        const s = Math.max(3, Math.min(12, Math.trunc(Number(sides) || 6)));
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        const rx = Math.abs(w / 2);
+        const ry = Math.abs(h / 2);
+        for (let i = 0; i < s; i++) {
+            const a = rotation + (i * 2 * Math.PI / s) - Math.PI / 2;
+            const px = cx + Math.cos(a) * rx;
+            const py = cy + Math.sin(a) * ry;
+            if (i === 0) path.moveTo(px, py);
+            else path.lineTo(px, py);
+        }
+        path.closePath();
+    }
+
+    function addSmoothClosedPath(path, points) {
+        if (!points || points.length < 3) return;
+        const n = points.length;
+        path.moveTo(points[0].x, points[0].y);
+        // Closed Catmull-Rom to Bezier (uniform), wrapping indices.
+        for (let i = 0; i < n; i++) {
+            const p0 = points[(i - 1 + n) % n];
+            const p1 = points[i];
+            const p2 = points[(i + 1) % n];
+            const p3 = points[(i + 2) % n];
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = p1.y + (p2.y - p0.y) / 6;
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = p2.y - (p3.y - p1.y) / 6;
+            path.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+        }
+        path.closePath();
+    }
+
+    function getPolyPointIndex(pos, pts) {
+        for(let i=0; i<pts.length; i++) { if(Math.hypot(pos.x - pts[i].x, pos.y - pts[i].y) <= 10/scale) return i; } return -1;
+    }
+
+    function getPolySegmentIndex(pos, pts, isClosed) {
+        for(let i=0; i<pts.length - (isClosed ? 0 : 1); i++) {
+            let p1 = pts[i]; let p2 = pts[(i+1)%pts.length];
+            let l2 = Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2);
+            if (l2 === 0) continue;
+            let t = ((pos.x - p1.x)*(p2.x - p1.x) + (pos.y - p1.y)*(p2.y - p1.y)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            let proj = { x: p1.x + t*(p2.x - p1.x), y: p1.y + t*(p2.y - p1.y) };
+            if (Math.hypot(pos.x - proj.x, pos.y - proj.y) <= 10/scale) return i;
+        } return -1;
+    }
+
+    const toolBtns = document.querySelectorAll('.tool-btn[data-tool]');
+    const textPanel = document.getElementById('text-panel');
+    const corridorPanel = document.getElementById('corridor-panel');
+    const streamPanel = document.getElementById('stream-panel');
+    const contourPanel = document.getElementById('contour-panel');
+    const rectPanel = document.getElementById('rect-panel');
+    const movePanel = document.getElementById('move-panel');
+    const movePropTitle = document.getElementById('move-prop-title');
+    const movePropCorridor = document.getElementById('move-prop-corridor');
+    const movePropLine = document.getElementById('move-prop-line');
+    const movePropRoom = document.getElementById('move-prop-room');
+    const moveCorrWidth = document.getElementById('move-corr-width');
+    const moveCorrDiagWidth = document.getElementById('move-corr-diag-width');
+    const moveLineWidth = document.getElementById('move-line-width');
+    const moveLineWidthLabel = document.getElementById('move-line-width-label');
+    const moveRoomType = document.getElementById('move-room-type');
+    const moveRoomWidthFt = document.getElementById('move-room-width-ft');
+    const moveRoomHeightFt = document.getElementById('move-room-height-ft');
+    const textHintPlace = document.getElementById('text-hint-place');
+    const btnTextApply = document.getElementById('btn-text-apply');
+    const textInput = document.getElementById('text-input');
+    const textStyle = document.getElementById('text-style');
+    const contourMode = document.getElementById('contour-mode');
+    const contourWidth = document.getElementById('contour-width');
+    const roomShapeSel = document.getElementById('room-shape');
+    const roomNgonWrap = document.getElementById('room-ngon-wrap');
+    const roomNgonSides = document.getElementById('room-ngon-sides');
+    const roomRoundWrap = document.getElementById('room-round-wrap');
+    const roomRoundFt = document.getElementById('room-round-ft');
+
+    const HOTKEYS = { 'p': 'pan', 'r': 'rect', 'y': 'poly', 'w': 'stream', 'b': 'water_body', 'u': 'stairs_up', 'd': 'stairs_down', 'o': 'door', 's': 'secret_door', 'c': 'concealed_door', 'x': 'trap_door', 't': 'text', 'v': 'move', 'e': 'eraser', 'l': 'corridor', 'k': 'contour' };
+
+    const corrDiagToggle = document.getElementById('corr-diag-toggle');
+    const corrDiagKnob = document.getElementById('corr-diag-knob');
+    const corrDiag = document.getElementById('corr-diag');
+    corrDiagToggle.onclick = () => {
+        corrDiag.checked = !corrDiag.checked;
+        if (corrDiag.checked) {
+            corrDiagToggle.classList.replace('bg-gray-600', 'bg-[var(--ui-accent)]');
+            corrDiagKnob.classList.replace('left-0', 'translate-x-4');
+        } else {
+            corrDiagToggle.classList.replace('bg-[var(--ui-accent)]', 'bg-gray-600');
+            corrDiagKnob.classList.replace('translate-x-4', 'left-0');
+        }
+    };
+
+    let spacebarActive = false; let preSpacebarTool = null;
+    let isShiftDown = false; let isAltDown = false; let currentMousePos = {x:0, y:0, rawX:0, rawY:0};
+
+    // Room tool (rect) shape settings
+    let roomShapeType = 'rect'; // rect | diamond | oval | ngon
+    let roomNgonSidesValue = 6;
+    let roomRectRoundFt = 0;
+
+    function isRoomShapeType(type) {
+        return type === 'rect' || type === 'diamond' || type === 'oval' || type === 'ngon';
+    }
+    function pxToFt(pxVal) {
+        return Math.max(1, Math.round((Math.abs(Number(pxVal) || 0) / CELL_SIZE) * 10));
+    }
+    function ftToPx(ftVal, fallbackFt = 10) {
+        const ft = Math.max(1, parseInt(ftVal, 10) || fallbackFt);
+        return (ft / 10) * CELL_SIZE;
+    }
+    function syncMovePanelUI() {
+        if (!movePanel) return;
+        movePanel.classList.add('hidden');
+        movePropCorridor?.classList.add('hidden');
+        movePropLine?.classList.add('hidden');
+        movePropRoom?.classList.add('hidden');
+        if (currentTool !== 'move' || !selectedElement || selectedElement.type === 'text') return;
+
+        movePanel.classList.remove('hidden');
+        if (selectedElement.type === 'corridor') {
+            movePropTitle.textContent = 'CORRIDOR';
+            movePropCorridor?.classList.remove('hidden');
+            moveCorrWidth.value = String(pxToFt(selectedElement.w || CELL_SIZE));
+            moveCorrDiagWidth.value = String(pxToFt(selectedElement.wDiag || selectedElement.w || CELL_SIZE));
+        } else if (selectedElement.type === 'stream' || selectedElement.type === 'contour') {
+            movePropTitle.textContent = selectedElement.type === 'stream' ? 'STREAM' : 'CONTOUR';
+            movePropLine?.classList.remove('hidden');
+            moveLineWidthLabel.textContent = 'WIDTH (ft):';
+            moveLineWidth.value = String(pxToFt(selectedElement.w || CELL_SIZE));
+        } else if (isRoomShapeType(selectedElement.type)) {
+            movePropTitle.textContent = 'ROOM';
+            movePropRoom?.classList.remove('hidden');
+            moveRoomType.value = selectedElement.type;
+            moveRoomWidthFt.value = String(pxToFt(selectedElement.w || CELL_SIZE));
+            moveRoomHeightFt.value = String(pxToFt(selectedElement.h || CELL_SIZE));
+        } else {
+            movePropTitle.textContent = 'PROPERTIES';
+        }
+    }
+    function applyMovePanelChanges(pushToHistory = false) {
+        if (currentTool !== 'move' || !selectedElement) return;
+        let changed = false;
+        if (selectedElement.type === 'corridor') {
+            selectedElement.w = ftToPx(moveCorrWidth.value, 10);
+            selectedElement.wDiag = ftToPx(moveCorrDiagWidth.value, pxToFt(selectedElement.w || CELL_SIZE));
+            changed = true;
+        } else if (selectedElement.type === 'stream' || selectedElement.type === 'contour') {
+            selectedElement.w = ftToPx(moveLineWidth.value, 2);
+            changed = true;
+        } else if (isRoomShapeType(selectedElement.type)) {
+            const wPx = ftToPx(moveRoomWidthFt.value, 10);
+            const hPx = ftToPx(moveRoomHeightFt.value, 10);
+            selectedElement.w = wPx;
+            selectedElement.h = hPx;
+            normalizeRect(selectedElement);
+            changed = true;
+        }
+        if (changed) {
+            render();
+            if (pushToHistory) pushHistory();
+            syncMovePanelUI();
+        }
+    }
+    function convertSelectedRoomType(newType) {
+        if (!selectedElement || !isRoomShapeType(selectedElement.type) || !isRoomShapeType(newType)) return;
+        const c = getElementCenter(selectedElement);
+        const w = Math.max(SUB_GRID, Math.abs(selectedElement.w || CELL_SIZE));
+        const h = Math.max(SUB_GRID, Math.abs(selectedElement.h || CELL_SIZE));
+        selectedElement.type = newType;
+        selectedElement.w = w;
+        selectedElement.h = h;
+        selectedElement.x = c.x - (w / 2);
+        selectedElement.y = c.y - (h / 2);
+        if (newType === 'rect' && !Number.isFinite(Number(selectedElement.r))) selectedElement.r = 0;
+        if (newType === 'ngon' && !Number.isFinite(Number(selectedElement.sides))) selectedElement.sides = 6;
+        normalizeRect(selectedElement);
+        render();
+        pushHistory();
+        syncMovePanelUI();
+    }
+    function moveSelectedElementBy(deltaX, deltaY) {
+        if (!selectedElement) return;
+        if (selectedElement.points) {
+            selectedElement.points = selectedElement.points.map(p => ({ x: p.x + deltaX, y: p.y + deltaY }));
+        } else {
+            selectedElement.x += deltaX;
+            selectedElement.y += deltaY;
+        }
+        dragLinkedEls = [];
+        if (selectedElement.linkId) {
+            dungeon.levels.forEach(lvl => lvl.layers.forEach(lay => {
+                lay.elements.forEach(eLnk => {
+                    if (eLnk.linkId === selectedElement.linkId && eLnk !== selectedElement) {
+                        if (eLnk.points) eLnk.points = eLnk.points.map(p => ({ x: p.x + deltaX, y: p.y + deltaY }));
+                        else { eLnk.x += deltaX; eLnk.y += deltaY; }
+                    }
+                });
+            }));
+        }
+        render();
+        pushHistory();
+        syncMovePanelUI();
+    }
+    function deleteSelectedElementInMoveMode() {
+        const activeLayer = getActiveLayer();
+        if (!activeLayer || !selectedElement) return false;
+        let deleted = false;
+        if (selectedElement.linkId) {
+            dungeon.levels.forEach(lvl => lvl.layers.forEach(lay => {
+                const before = lay.elements.length;
+                lay.elements = lay.elements.filter(el => el.linkId !== selectedElement.linkId);
+                if (lay.elements.length !== before) deleted = true;
+            }));
+        } else {
+            const idx = activeLayer.elements.indexOf(selectedElement);
+            if (idx !== -1) {
+                activeLayer.elements.splice(idx, 1);
+                deleted = true;
+            }
+        }
+        if (!deleted) return false;
+        selectedElement = null;
+        editingTextEl = null;
+        dragLinkedEls = [];
+        isPointEditMode = false;
+        hoverVertexIndex = -1;
+        textPanel.classList.add('hidden');
+        syncMovePanelUI();
+        render();
+        pushHistory();
+        return true;
+    }
+
+    function syncRoomPanelUI() {
+        roomShapeType = (roomShapeSel?.value === 'diamond' || roomShapeSel?.value === 'oval' || roomShapeSel?.value === 'ngon') ? roomShapeSel.value : 'rect';
+        roomNgonSidesValue = Math.max(3, Math.min(12, parseInt(roomNgonSides?.value) || 6));
+        roomRectRoundFt = Math.max(0, parseInt(roomRoundFt?.value) || 0);
+        if (roomNgonWrap) roomNgonWrap.classList.toggle('hidden', roomShapeType !== 'ngon');
+        if (roomRoundWrap) roomRoundWrap.classList.toggle('hidden', roomShapeType !== 'rect');
+    }
+    roomShapeSel?.addEventListener('change', () => { syncRoomPanelUI(); });
+    roomNgonSides?.addEventListener('change', syncRoomPanelUI);
+    roomNgonSides?.addEventListener('input', syncRoomPanelUI);
+    roomRoundFt?.addEventListener('change', syncRoomPanelUI);
+    roomRoundFt?.addEventListener('input', syncRoomPanelUI);
+    syncRoomPanelUI();
+
+    document.addEventListener('keydown', (e) => {
+        if(e.key === 'Shift') isShiftDown = true;
+        if(e.key === 'Alt') isAltDown = true;
+        if(e.key === 'Shift' || e.key === 'Alt') updateCursor();
+
+        // Respect text inputs, selects, and contenteditable so browser Undo still works there.
+        const targetTag = e.target.tagName;
+        const isFormField = targetTag === 'INPUT' || targetTag === 'SELECT' || targetTag === 'TEXTAREA' || e.target.isContentEditable;
+        if (e.ctrlKey && e.key.toLowerCase() === 'z') {
+            if (isFormField) return; 
+            e.preventDefault();
+            if (e.shiftKey) { redo(); } else { undo(); }
+            return;
+        }
+        if (e.ctrlKey && e.key.toLowerCase() === 'y') {
+            if (isFormField) return;
+            e.preventDefault();
+            redo();
+            return;
+        }
+        if (isFormField) return;
+        
+        if(e.code === 'Space' && !spacebarActive) { e.preventDefault(); spacebarActive = true; preSpacebarTool = currentTool; selectTool('pan'); return; }
+
+        if (e.key === 'Enter') finishPolyAction();
+        if (e.key === 'Escape') {
+            isDrawing = false; currentPoly = []; selectedElement = null; editingTextEl = null; hoverPos = null; dragLinkedEls = [];
+            document.getElementById('btn-finish-poly').classList.add('hidden'); document.getElementById('btn-finish-stream').classList.add('hidden');
+            document.getElementById('btn-finish-water').classList.add('hidden'); document.getElementById('btn-finish-corridor').classList.add('hidden'); 
+            document.getElementById('btn-finish-contour').classList.add('hidden');
+            textPanel.classList.add('hidden'); corridorPanel.classList.add('hidden'); streamPanel.classList.add('hidden'); contourPanel.classList.add('hidden'); movePanel.classList.add('hidden'); previewElement = null; render();
+        }
+        if (currentTool === 'move' && selectedElement && (e.key === 'Delete' || e.key === 'Backspace')) {
+            e.preventDefault();
+            if (deleteSelectedElementInMoveMode()) renderStackUI();
+            return;
+        }
+        if (currentTool === 'move' && selectedElement && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault();
+            const step = SUB_GRID * (e.shiftKey ? 5 : 1);
+            if (e.key === 'ArrowUp') moveSelectedElementBy(0, -step);
+            if (e.key === 'ArrowDown') moveSelectedElementBy(0, step);
+            if (e.key === 'ArrowLeft') moveSelectedElementBy(-step, 0);
+            if (e.key === 'ArrowRight') moveSelectedElementBy(step, 0);
+            return;
+        }
+        const tool = HOTKEYS[e.key.toLowerCase()];
+        if (tool && !spacebarActive) document.querySelector(`.tool-btn[data-tool="${tool}"]`)?.click();
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if(e.key === 'Shift') isShiftDown = false;
+        if(e.key === 'Alt') isAltDown = false;
+        if(e.key === 'Shift' || e.key === 'Alt') updateCursor();
+
+        if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.isContentEditable) return;
+        if(e.code === 'Space') { e.preventDefault(); spacebarActive = false; if (preSpacebarTool) { selectTool(preSpacebarTool); preSpacebarTool = null; } }
+    });
+
+    function selectTool(toolName) {
+        toolBtns.forEach(b => b.classList.remove('active'));
+        document.querySelector(`.tool-btn[data-tool="${toolName}"]`)?.classList.add('active');
+        currentTool = toolName; updateCursor();
+
+        // Auto-select the correct typed layer for drawing tools.
+        const lvl = getActiveLevel();
+        const toolLayerKey =
+            (toolName === 'text') ? 'text' :
+            (toolName === 'stream' || toolName === 'water_body') ? 'water' :
+            (['door', 'secret_door', 'concealed_door', 'trap_door', 'secret_trap', 'stairs_up', 'stairs_down'].includes(toolName)) ? 'features' :
+            (['rect', 'poly', 'corridor', 'contour'].includes(toolName)) ? 'rooms' :
+            null;
+        if (lvl && toolLayerKey && !['move', 'pan', 'eraser'].includes(toolName)) {
+            const lyr = getLayerByKey(lvl, toolLayerKey);
+            if (lyr) {
+                dungeon.activeLayerId = lyr.id;
+                lyr.visible = true;
+                renderStackUI();
+            }
+        }
+        
+        textPanel.classList.add('hidden'); corridorPanel.classList.add('hidden'); streamPanel.classList.add('hidden'); contourPanel.classList.add('hidden'); rectPanel.classList.add('hidden'); movePanel.classList.add('hidden');
+
+        if (currentTool === 'text') {
+            textPanel.classList.remove('hidden'); textHintPlace.classList.remove('hidden'); btnTextApply.classList.add('hidden');
+            editingTextEl = null; textInput.value = '';
+        } else if (currentTool === 'rect') {
+            rectPanel.classList.remove('hidden');
+        } else if (currentTool === 'move' && editingTextEl) {
+            textPanel.classList.remove('hidden'); textHintPlace.classList.add('hidden'); btnTextApply.classList.remove('hidden');
+        } else if (currentTool === 'move') {
+            syncMovePanelUI();
+        } else if (currentTool === 'corridor') {
+            corridorPanel.classList.remove('hidden');
+        } else if (currentTool === 'stream') {
+            streamPanel.classList.remove('hidden');
+        } else if (currentTool === 'contour') {
+            contourPanel.classList.remove('hidden');
+        }
+        
+        if(currentTool !== 'poly' && currentTool !== 'stream' && currentTool !== 'water_body' && currentTool !== 'corridor' && currentTool !== 'contour') {
+            currentPoly = []; document.getElementById('btn-finish-poly').classList.add('hidden'); document.getElementById('btn-finish-stream').classList.add('hidden');
+            document.getElementById('btn-finish-water').classList.add('hidden'); document.getElementById('btn-finish-corridor').classList.add('hidden');
+            document.getElementById('btn-finish-contour').classList.add('hidden');
+        }
+        if(currentTool !== 'move') { selectedElement = null; dragLinkedEls = []; isPointEditMode = false; hoverVertexIndex = -1; syncMovePanelUI(); renderStackUI(); }
+        previewElement = null; hoverPos = null; render();
+    }
+
+    toolBtns.forEach(btn => btn.addEventListener('click', (e) => selectTool(e.currentTarget.dataset.tool)));
+
+    const finishPolyAction = () => {
+        if (currentPoly.length > 1) { 
+            const lvl = getActiveLevel();
+            const targetLayer = lvl ? getLayerForElementTypeOnLevel(lvl, currentTool) : null;
+            if (targetLayer) {
+                if (currentTool === 'corridor') {
+                    let wPx = ((parseInt(document.getElementById('corr-width').value) || 10) / 10) * CELL_SIZE;
+                    let wDiagPx = ((parseInt(document.getElementById('corr-diag-width').value) || 8) / 10) * CELL_SIZE;
+                    targetLayer.elements.push({ type: 'corridor', points: [...currentPoly], w: wPx, wDiag: wDiagPx });
+                    pushHistory();
+                } else if (currentTool === 'stream') {
+                    let wPx = ((parseInt(document.getElementById('stream-width').value) || 4) / 10) * CELL_SIZE;
+                    targetLayer.elements.push({ type: 'stream', points: [...currentPoly], w: wPx });
+                    pushHistory();
+                } else if (currentTool === 'contour') {
+                    let wPx = ((parseInt(contourWidth.value) || 2) / 10) * CELL_SIZE;
+                    const mode = (contourMode?.value === 'smooth') ? 'smooth' : 'straight';
+                    targetLayer.elements.push({ type: 'contour', points: [...currentPoly], w: wPx, mode });
+                    pushHistory();
+                } else if (currentTool === 'poly' || currentTool === 'water_body') {
+                    if (currentPoly.length > 2) {
+                        let finalPoints = ensureClockwise([...currentPoly]);
+                        targetLayer.elements.push({ type: currentTool, points: finalPoints, mode: 'straight' }); 
+                        pushHistory(); 
+                    }
+                }
+            }
+        }
+        currentPoly = []; 
+        document.getElementById('btn-finish-poly').classList.add('hidden'); document.getElementById('btn-finish-stream').classList.add('hidden'); 
+        document.getElementById('btn-finish-water').classList.add('hidden'); document.getElementById('btn-finish-corridor').classList.add('hidden'); 
+        document.getElementById('btn-finish-contour').classList.add('hidden'); 
+        render();
+    };
+    document.getElementById('btn-finish-poly').addEventListener('click', finishPolyAction);
+    document.getElementById('btn-finish-stream').addEventListener('click', finishPolyAction);
+    document.getElementById('btn-finish-water').addEventListener('click', finishPolyAction);
+    document.getElementById('btn-finish-corridor').addEventListener('click', finishPolyAction);
+    document.getElementById('btn-finish-contour').addEventListener('click', finishPolyAction);
+
+    btnTextApply.addEventListener('click', () => {
+        if(editingTextEl) { editingTextEl.text = textInput.value; editingTextEl.style = textStyle.value; pushHistory(); render(); }
+    });
+    textInput.addEventListener('input', () => { if(editingTextEl) { editingTextEl.text = textInput.value; render(); } });
+    textStyle.addEventListener('change', () => { if(editingTextEl) { editingTextEl.style = textStyle.value; render(); } });
+    moveCorrWidth?.addEventListener('input', () => applyMovePanelChanges(false));
+    moveCorrDiagWidth?.addEventListener('input', () => applyMovePanelChanges(false));
+    moveLineWidth?.addEventListener('input', () => applyMovePanelChanges(false));
+    moveRoomWidthFt?.addEventListener('input', () => applyMovePanelChanges(false));
+    moveRoomHeightFt?.addEventListener('input', () => applyMovePanelChanges(false));
+    moveCorrWidth?.addEventListener('change', () => applyMovePanelChanges(true));
+    moveCorrDiagWidth?.addEventListener('change', () => applyMovePanelChanges(true));
+    moveLineWidth?.addEventListener('change', () => applyMovePanelChanges(true));
+    moveRoomWidthFt?.addEventListener('change', () => applyMovePanelChanges(true));
+    moveRoomHeightFt?.addEventListener('change', () => applyMovePanelChanges(true));
+    moveRoomType?.addEventListener('change', () => convertSelectedRoomType(moveRoomType.value));
+    document.getElementById('btn-undo').addEventListener('click', () => undo());
+    document.getElementById('btn-redo').addEventListener('click', () => redo());
+
+    const settingsModal = document.getElementById('settings-modal');
+    document.getElementById('btn-settings').onclick = () => {
+        document.getElementById('setting-name').value = settings.mapName; document.getElementById('setting-theme').value = settings.theme;
+        document.getElementById('setting-ui-theme').value = settings.uiTheme; document.getElementById('setting-width').value = settings.mapWidthFt;
+        document.getElementById('setting-height').value = settings.mapHeightFt; document.getElementById('setting-font').value = settings.font;
+        settingsModal.classList.remove('hidden');
+    };
+    document.getElementById('btn-close-settings').onclick = () => {
+        settings.mapName = document.getElementById('setting-name').value || 'Untitled'; settings.theme = document.getElementById('setting-theme').value;
+        settings.uiTheme = document.getElementById('setting-ui-theme').value; settings.mapWidthFt = parseInt(document.getElementById('setting-width').value) || 425;
+        settings.mapHeightFt = parseInt(document.getElementById('setting-height').value) || 550; settings.font = document.getElementById('setting-font').value;
+        currentTheme = THEMES[settings.theme]; document.body.className = `theme-${settings.uiTheme}`;
+        updateStreamPattern(); localStorage.setItem('1eMapper_Settings', JSON.stringify(settings)); render(); settingsModal.classList.add('hidden');
+    };
+    document.getElementById('btn-clear').onclick = () => {
+        if(confirm("WIPE ENTIRE MAP?")) { 
+            dungeon.levels = [ { id: Date.now(), name: 'Level 1', layers: [ { id: Date.now()+1, name: 'Layer 1', visible: true, elements: [] } ] } ];
+            dungeon.activeLevelId = dungeon.levels[0].id; dungeon.activeLayerId = dungeon.levels[0].layers[0].id;
+            currentPoly = []; selectedElement = null; editingTextEl = null; hoverPos = null; dragLinkedEls = [];
+            pushHistory(); settingsModal.classList.add('hidden'); renderStackUI(); render(); 
+        }
+    };
+
+    document.getElementById('set-tab-map').onclick = () => {
+        document.getElementById('set-tab-map').classList.add('active'); document.getElementById('set-tab-app').classList.remove('active');
+        document.getElementById('set-content-map').classList.remove('hidden'); document.getElementById('set-content-app').classList.add('hidden');
+    };
+    document.getElementById('set-tab-app').onclick = () => {
+        document.getElementById('set-tab-app').classList.add('active'); document.getElementById('set-tab-map').classList.remove('active');
+        document.getElementById('set-content-app').classList.remove('hidden'); document.getElementById('set-content-map').classList.add('hidden');
+    };
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => { scale *= 1.2; render(); });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => { scale /= 1.2; render(); });
+    document.getElementById('btn-zoom-actual').addEventListener('click', () => { scale = 1; render(); });
+    document.getElementById('btn-zoom-fit').addEventListener('click', () => {
+        const mapW = (settings.mapWidthFt / 10) * CELL_SIZE; const mapH = (settings.mapHeightFt / 10) * CELL_SIZE;
+        scale = Math.min((canvas.width * 0.9) / mapW, (canvas.height * 0.9) / mapH);
+        panX = (canvas.width - mapW * scale) / 2; panY = (canvas.height - mapH * scale) / 2; render();
+    });
+
+    // --- Rendering Engine ---
+    function render(ctxToUse = ctx, isExport = false, rScale = scale, rPanX = panX, rPanY = panY) {
+        if (!isExport) { ctxToUse.fillStyle = currentTheme.bg; ctxToUse.fillRect(0, 0, canvas.width, canvas.height); }
+        const overlay = getOverlayPalette();
+
+        ctxToUse.save();
+        ctxToUse.translate(rPanX, rPanY); ctxToUse.scale(rScale, rScale);
+
+        const mapW = (settings.mapWidthFt / 10) * CELL_SIZE; const mapH = (settings.mapHeightFt / 10) * CELL_SIZE;
+
+        ctxToUse.fillStyle = currentTheme.mapBg; ctxToUse.fillRect(0, 0, mapW, mapH);
+        
+        if (!isExport) {
+            ctxToUse.strokeStyle = currentTheme.voidGrid; ctxToUse.lineWidth = 1; ctxToUse.beginPath();
+            for(let x=0; x<=mapW; x+=CELL_SIZE) { ctxToUse.moveTo(x, 0); ctxToUse.lineTo(x, mapH); }
+            for(let y=0; y<=mapH; y+=CELL_SIZE) { ctxToUse.moveTo(0, y); ctxToUse.lineTo(mapW, y); }
+            ctxToUse.stroke();
+        }
+        
+        ctxToUse.strokeStyle = currentTheme.border; ctxToUse.lineWidth = 4; ctxToUse.strokeRect(0, 0, mapW, mapH);
+
+        const floors = []; const streams = []; const waterBodies = []; const contours = []; const features = []; let allElements = [];
+        const lvl = getActiveLevel();
+        if (lvl) { lvl.layers.filter(l => l.visible).forEach(l => allElements.push(...l.elements)); }
+        if (previewElement) allElements.push(previewElement);
+
+        allElements.forEach(el => {
+            if (el.type === 'rect' || el.type === 'diamond' || el.type === 'oval' || el.type === 'ngon' || el.type === 'poly' || el.type === 'corridor') floors.push(el);
+            else if (el.type === 'stream') streams.push(el);
+            else if (el.type === 'water_body') waterBodies.push(el);
+            else if (el.type === 'contour') contours.push(el);
+            else features.push(el);
+        });
+
+        const floorPath = new Path2D();
+        floors.forEach(el => {
+            if (el.type === 'rect') { 
+                let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+                let rw = Math.abs(el.w); let rh = Math.abs(el.h);
+                addRoundedRectToPath(floorPath, rx, ry, rw, rh, el.r || 0);
+            }
+            else if (el.type === 'diamond') {
+                let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+                let rw = Math.abs(el.w); let rh = Math.abs(el.h);
+                addDiamondToPath(floorPath, rx, ry, rw, rh);
+            }
+            else if (el.type === 'oval') {
+                let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+                let rw = Math.abs(el.w); let rh = Math.abs(el.h);
+                addOvalToPath(floorPath, rx, ry, rw, rh);
+            }
+            else if (el.type === 'ngon') {
+                let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+                let rw = Math.abs(el.w); let rh = Math.abs(el.h);
+                addNgonToPath(floorPath, rx, ry, rw, rh, el.sides || 6, el.rotation || 0);
+            } 
+            else if (el.type === 'poly' && el.points.length > 2) {
+                const polyPath = new Path2D();
+                const mode = (el.mode === 'smooth') ? 'smooth' : 'straight';
+                if (mode === 'smooth') addSmoothClosedPath(polyPath, el.points);
+                else {
+                    polyPath.moveTo(el.points[0].x, el.points[0].y);
+                    for(let i=1; i<el.points.length; i++) polyPath.lineTo(el.points[i].x, el.points[i].y);
+                    polyPath.closePath();
+                }
+                floorPath.addPath(polyPath);
+            }
+            else if (el.type === 'corridor' && el.points && el.points.length > 0) {
+                let wStr = el.w || CELL_SIZE; let wDiag = el.wDiag || wStr;
+                addCorridorToPath(floorPath, el.points, wStr, wDiag);
+            }
+        });
+        
+        if (currentTool === 'poly' && currentPoly.length > 2) {
+            const polyPath = new Path2D(); polyPath.moveTo(currentPoly[0].x, currentPoly[0].y);
+            for(let i=1; i<currentPoly.length; i++) polyPath.lineTo(currentPoly[i].x, currentPoly[i].y);
+            polyPath.closePath(); floorPath.addPath(polyPath);
+        }
+
+        ctxToUse.fillStyle = currentTheme.floor; ctxToUse.fill(floorPath);
+        ctxToUse.save(); ctxToUse.clip(floorPath);
+        
+        if (!isExport) {
+            ctxToUse.strokeStyle = currentTheme.subGrid; ctxToUse.lineWidth = 1; ctxToUse.setLineDash([2, 4]); ctxToUse.beginPath();
+            for(let x=SUB_GRID; x<=mapW; x+=SUB_GRID) { if(x%CELL_SIZE !== 0) { ctxToUse.moveTo(x, 0); ctxToUse.lineTo(x, mapH); } }
+            for(let y=SUB_GRID; y<=mapH; y+=SUB_GRID) { if(y%CELL_SIZE !== 0) { ctxToUse.moveTo(0, y); ctxToUse.lineTo(mapW, y); } }
+            ctxToUse.stroke();
+        }
+        ctxToUse.strokeStyle = currentTheme.grid; ctxToUse.setLineDash([]); ctxToUse.lineWidth = 1.5; ctxToUse.beginPath();
+        for(let x=0; x<=mapW; x+=CELL_SIZE) { ctxToUse.moveTo(x, 0); ctxToUse.lineTo(x, mapH); }
+        for(let y=0; y<=mapH; y+=CELL_SIZE) { ctxToUse.moveTo(0, y); ctxToUse.lineTo(mapW, y); }
+        ctxToUse.stroke(); ctxToUse.restore();
+
+        const waterBodyPath = new Path2D();
+        waterBodies.forEach(el => {
+            if (el.points.length > 2) {
+                const polyPath = new Path2D();
+                const mode = (el.mode === 'smooth') ? 'smooth' : 'straight';
+                if (mode === 'smooth') addSmoothClosedPath(polyPath, el.points);
+                else {
+                    polyPath.moveTo(el.points[0].x, el.points[0].y);
+                    for(let i=1; i<el.points.length; i++) polyPath.lineTo(el.points[i].x, el.points[i].y);
+                    polyPath.closePath();
+                }
+                waterBodyPath.addPath(polyPath);
+            }
+        });
+        if (currentTool === 'water_body' && currentPoly.length > 2) {
+            const polyPath = new Path2D(); polyPath.moveTo(currentPoly[0].x, currentPoly[0].y);
+            for(let i=1; i<currentPoly.length; i++) polyPath.lineTo(currentPoly[i].x, currentPoly[i].y);
+            polyPath.closePath(); waterBodyPath.addPath(polyPath);
+        }
+        ctxToUse.fillStyle = streamPattern; ctxToUse.fill(waterBodyPath);
+        ctxToUse.strokeStyle = currentTheme.streamLine; ctxToUse.lineWidth = 2; ctxToUse.stroke(waterBodyPath);
+
+        streams.forEach(el => {
+            if (el.points.length > 1) { 
+                const streamPath = new Path2D(); addWavyLineToPath(streamPath, el.points);
+                ctxToUse.lineJoin = 'round'; ctxToUse.lineCap = 'round';
+                ctxToUse.strokeStyle = currentTheme.line; ctxToUse.lineWidth = el.w || CELL_SIZE; ctxToUse.stroke(streamPath);
+                ctxToUse.strokeStyle = currentTheme.floor; ctxToUse.lineWidth = Math.max(1, (el.w || CELL_SIZE) - 4); ctxToUse.stroke(streamPath);
+                ctxToUse.lineJoin = 'miter'; ctxToUse.lineCap = 'butt'; 
+            }
+        });
+
+        contours.forEach(el => {
+            if (el.points && el.points.length > 1) {
+                const contourPath = new Path2D();
+                const mode = (el.mode === 'smooth') ? 'smooth' : 'straight';
+                if (mode === 'smooth') addSmoothLineToPath(contourPath, el.points);
+                else {
+                    contourPath.moveTo(el.points[0].x, el.points[0].y);
+                    for (let i = 1; i < el.points.length; i++) contourPath.lineTo(el.points[i].x, el.points[i].y);
+                }
+                ctxToUse.lineJoin = 'round'; ctxToUse.lineCap = 'round';
+                ctxToUse.strokeStyle = currentTheme.line;
+                ctxToUse.lineWidth = el.w || 2;
+                ctxToUse.stroke(contourPath);
+                ctxToUse.lineJoin = 'miter'; ctxToUse.lineCap = 'butt';
+            }
+        });
+
+        features.forEach(el => drawFeature(ctxToUse, el, currentTheme, settings.font));
+
+        // Corridor Preview
+        if (currentTool === 'corridor' && currentPoly.length > 0 && !isExport) {
+            let widthFt = parseInt(document.getElementById('corr-width').value) || 10;
+            let widthDiagFt = parseInt(document.getElementById('corr-diag-width').value) || 8;
+            let wPx = (widthFt / 10) * CELL_SIZE; let wDiagPx = (widthDiagFt / 10) * CELL_SIZE;
+            
+            let previewPoints = [...currentPoly];
+            if (hoverPos) {
+                let allowDiag = document.getElementById('corr-diag').checked;
+                let proj = getProjectedPoint(currentPoly[currentPoly.length - 1], hoverPos, allowDiag);
+                if (proj.x !== currentPoly[currentPoly.length-1].x || proj.y !== currentPoly[currentPoly.length-1].y) {
+                    previewPoints.push(proj);
+                }
+            }
+            const previewPath = new Path2D(); addCorridorToPath(previewPath, previewPoints, wPx, wDiagPx);
+            ctxToUse.save();
+            ctxToUse.globalAlpha = 0.25;
+            ctxToUse.fillStyle = overlay.previewUnderlay;
+            ctxToUse.fill(previewPath);
+            ctxToUse.restore();
+            ctxToUse.strokeStyle = overlay.previewStroke; ctxToUse.lineWidth = 1.5; ctxToUse.stroke(previewPath);
+        }
+
+        // Stream Preview
+        if (currentTool === 'stream' && currentPoly.length > 0 && !isExport) {
+            let widthFt = parseInt(document.getElementById('stream-width').value) || 4;
+            let wPx = (widthFt / 10) * CELL_SIZE;
+            
+            let previewPoints = [...currentPoly];
+            if (hoverPos && (previewPoints[previewPoints.length-1].x !== hoverPos.x || previewPoints[previewPoints.length-1].y !== hoverPos.y)) {
+                previewPoints.push({x: hoverPos.x, y: hoverPos.y});
+            }
+            const previewPath = new Path2D(); addWavyLineToPath(previewPath, previewPoints);
+            ctxToUse.lineJoin = 'round'; ctxToUse.lineCap = 'round';
+            ctxToUse.strokeStyle = overlay.previewUnderlay; ctxToUse.lineWidth = wPx; ctxToUse.stroke(previewPath);
+            ctxToUse.strokeStyle = overlay.previewStroke; ctxToUse.lineWidth = 1.5; ctxToUse.stroke(previewPath);
+            ctxToUse.lineJoin = 'miter'; ctxToUse.lineCap = 'butt';
+        }
+
+        // Point/Click Preview Hover
+        if (hoverPos && !isExport && ['door', 'secret_door', 'concealed_door', 'trap_door', 'secret_trap', 'text'].includes(currentTool)) {
+            ctxToUse.globalAlpha = 0.4;
+            let el = { type: currentTool, x: hoverPos.x, y: hoverPos.y };
+            if (currentTool === 'door') { const modX = hoverPos.rawX % CELL_SIZE; const modY = hoverPos.rawY % CELL_SIZE; el.dir = (Math.abs(modX - CELL_SIZE/2) < Math.abs(modY - CELL_SIZE/2)) ? 'h' : 'v'; }
+            if (currentTool === 'text') { el.text = textInput.value || 'TEXT'; el.style = textStyle.value; }
+            drawFeature(ctxToUse, el, currentTheme, settings.font);
+            ctxToUse.globalAlpha = 1.0;
+        }
+
+        if (['poly', 'water_body', 'corridor', 'stream', 'contour'].includes(currentTool) && currentPoly.length > 0 && !isExport) {
+            if (currentTool === 'poly' || currentTool === 'water_body') {
+                ctxToUse.strokeStyle = overlay.pathGuide; ctxToUse.lineWidth = 1.5; ctxToUse.setLineDash([5, 5]);
+                ctxToUse.beginPath(); ctxToUse.moveTo(currentPoly[0].x, currentPoly[0].y);
+                for(let i=1; i<currentPoly.length; i++) ctxToUse.lineTo(currentPoly[i].x, currentPoly[i].y);
+                ctxToUse.stroke(); ctxToUse.setLineDash([]);
+            } else if (currentTool === 'contour') {
+                const p = new Path2D();
+                const mode = (contourMode?.value === 'smooth') ? 'smooth' : 'straight';
+                if (mode === 'smooth') addSmoothLineToPath(p, currentPoly);
+                else {
+                    p.moveTo(currentPoly[0].x, currentPoly[0].y);
+                    for (let i = 1; i < currentPoly.length; i++) p.lineTo(currentPoly[i].x, currentPoly[i].y);
+                }
+                ctxToUse.strokeStyle = currentTheme.line;
+                ctxToUse.lineWidth = ((parseInt(contourWidth?.value) || 2) / 10) * CELL_SIZE;
+                ctxToUse.setLineDash([5, 5]);
+                ctxToUse.stroke(p);
+                ctxToUse.strokeStyle = overlay.pathGuide;
+                ctxToUse.lineWidth = 1.5;
+                ctxToUse.stroke(p);
+                ctxToUse.setLineDash([]);
+            }
+            
+            ctxToUse.beginPath(); ctxToUse.arc(currentPoly[0].x, currentPoly[0].y, 6 / rScale, 0, Math.PI*2);
+            ctxToUse.fillStyle = overlay.active; ctxToUse.lineWidth = 2 / rScale; ctxToUse.fill(); ctxToUse.strokeStyle = overlay.active; ctxToUse.stroke();
+
+            ctxToUse.fillStyle = overlay.secondary;
+            currentPoly.slice(1).forEach(p => { ctxToUse.beginPath(); ctxToUse.arc(p.x, p.y, 4 / rScale, 0, Math.PI*2); ctxToUse.fill(); });
+        }
+        
+        // Selection & Handles Overlay
+        if (selectedElement && !isExport) {
+            ctxToUse.strokeStyle = overlay.active; ctxToUse.lineWidth = 2;
+            let c = getElementCenter(selectedElement);
+            if (selectedElement.type === 'poly' || selectedElement.type === 'water_body') {
+                 ctxToUse.beginPath(); ctxToUse.moveTo(selectedElement.points[0].x, selectedElement.points[0].y);
+                 for(let i=1; i<selectedElement.points.length; i++) ctxToUse.lineTo(selectedElement.points[i].x, selectedElement.points[i].y);
+                 ctxToUse.closePath(); ctxToUse.stroke();
+                 
+                selectedElement.points.forEach((p, idx) => {
+                    ctxToUse.beginPath();
+                    const isActiveVertex = isPointEditMode && idx === hoverVertexIndex && currentTool === 'move';
+                    const radius = isPointEditMode ? (isActiveVertex ? 7 / rScale : 5 / rScale) : 4 / rScale;
+                    ctxToUse.arc(p.x, p.y, radius, 0, Math.PI*2);
+                    ctxToUse.fillStyle = isPointEditMode ? (isActiveVertex ? overlay.active : overlay.handleFill) : overlay.secondary;
+                    ctxToUse.fill();
+                });
+            } else if (selectedElement.type === 'corridor' || selectedElement.type === 'stream' || selectedElement.type === 'contour') {
+                 ctxToUse.beginPath(); ctxToUse.moveTo(selectedElement.points[0].x, selectedElement.points[0].y);
+                 for(let i=1; i<selectedElement.points.length; i++) ctxToUse.lineTo(selectedElement.points[i].x, selectedElement.points[i].y);
+                 ctxToUse.stroke();
+                 
+                 selectedElement.points.forEach((p, idx) => {
+                     ctxToUse.beginPath();
+                     const isActiveVertex = isPointEditMode && idx === hoverVertexIndex && currentTool === 'move';
+                     const isEndpoint = (idx === 0 || idx === selectedElement.points.length - 1);
+                     const isActiveEndpoint =
+                        isPointEditMode &&
+                        isEndpoint &&
+                        (
+                            (pointEditActiveEnd === 'start' && idx === 0) ||
+                            (pointEditActiveEnd === 'end' && idx === selectedElement.points.length - 1)
+                        );
+                     const radius = isPointEditMode
+                        ? (isActiveVertex ? 7 / rScale : (isActiveEndpoint ? 7 / rScale : (isEndpoint ? 6 / rScale : 5 / rScale)))
+                        : 4 / rScale;
+                     ctxToUse.arc(p.x, p.y, radius, 0, Math.PI*2);
+                     if (isPointEditMode && isEndpoint) {
+                        const endColor = (idx === 0 ? overlay.endpointStart : overlay.endpointEnd); // start/end identity
+                        // Always keep start/end color, and add a separate accent ring for the active end.
+                        ctxToUse.fillStyle = overlay.handleFill;
+                        ctxToUse.strokeStyle = endColor;
+                        ctxToUse.lineWidth = (2 / rScale);
+                        ctxToUse.fill();
+                        ctxToUse.stroke();
+                        if (isActiveEndpoint) {
+                            ctxToUse.beginPath();
+                            ctxToUse.arc(p.x, p.y, (radius + (2 / rScale)), 0, Math.PI * 2);
+                            ctxToUse.strokeStyle = overlay.active;
+                            ctxToUse.lineWidth = (3 / rScale);
+                            ctxToUse.stroke();
+                        }
+                        return;
+                     }
+                     ctxToUse.fillStyle = isPointEditMode ? (isActiveVertex ? overlay.active : overlay.handleFill) : overlay.secondary;
+                     ctxToUse.fill();
+                 });
+            } else if (['rect', 'diamond', 'oval', 'ngon', 'stairs_up', 'stairs_down'].includes(selectedElement.type)) {
+                 if (selectedElement.type === 'rect' && (selectedElement.r || 0) > 0) {
+                    const p = new Path2D();
+                    addRoundedRectToPath(p, selectedElement.x, selectedElement.y, selectedElement.w, selectedElement.h, selectedElement.r || 0);
+                    ctxToUse.stroke(p);
+                 } else if (selectedElement.type === 'diamond') {
+                    const p = new Path2D(); addDiamondToPath(p, selectedElement.x, selectedElement.y, selectedElement.w, selectedElement.h); ctxToUse.stroke(p);
+                 } else if (selectedElement.type === 'oval') {
+                    const p = new Path2D(); addOvalToPath(p, selectedElement.x, selectedElement.y, selectedElement.w, selectedElement.h); ctxToUse.stroke(p);
+                 } else if (selectedElement.type === 'ngon') {
+                    const p = new Path2D(); addNgonToPath(p, selectedElement.x, selectedElement.y, selectedElement.w, selectedElement.h, selectedElement.sides || 6, selectedElement.rotation || 0); ctxToUse.stroke(p);
+                 } else {
+                    ctxToUse.strokeRect(selectedElement.x, selectedElement.y, selectedElement.w, selectedElement.h);
+                 }
+                 ctxToUse.fillStyle = overlay.handleFill; const hs = 8 / rScale; const hhs = hs/2;
+                 ctxToUse.fillRect(selectedElement.x - hhs, selectedElement.y - hhs, hs, hs); ctxToUse.strokeRect(selectedElement.x - hhs, selectedElement.y - hhs, hs, hs); // TL
+                 ctxToUse.fillRect(selectedElement.x + selectedElement.w - hhs, selectedElement.y - hhs, hs, hs); ctxToUse.strokeRect(selectedElement.x + selectedElement.w - hhs, selectedElement.y - hhs, hs, hs); // TR
+                 ctxToUse.fillRect(selectedElement.x - hhs, selectedElement.y + selectedElement.h - hhs, hs, hs); ctxToUse.strokeRect(selectedElement.x - hhs, selectedElement.y + selectedElement.h - hhs, hs, hs); // BL
+                 ctxToUse.fillRect(selectedElement.x + selectedElement.w - hhs, selectedElement.y + selectedElement.h - hhs, hs, hs); ctxToUse.strokeRect(selectedElement.x + selectedElement.w - hhs, selectedElement.y + selectedElement.h - hhs, hs, hs); // BR
+            } else {
+                 ctxToUse.beginPath(); ctxToUse.arc(selectedElement.x, selectedElement.y, CELL_SIZE, 0, Math.PI*2); ctxToUse.stroke();
+            }
+            if (selectedElement.type !== 'text') {
+                const handleY = c.y - (selectedElement.h ? Math.abs(selectedElement.h)/2 : CELL_SIZE) - (20/rScale);
+                ctxToUse.beginPath(); ctxToUse.moveTo(c.x, c.y); ctxToUse.lineTo(c.x, handleY); ctxToUse.stroke();
+                ctxToUse.beginPath(); ctxToUse.arc(c.x, handleY, 6/rScale, 0, Math.PI*2); ctxToUse.fillStyle=overlay.active; ctxToUse.fill(); ctxToUse.stroke();
+            }
+        }
+        ctxToUse.restore();
+    }
+
+    function drawFeature(ctxToUse, el, theme, font) {
+        if (el.type === 'stairs_up' || el.type === 'stairs_down') {
+            let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+            let rw = Math.abs(el.w); let rh = Math.abs(el.h);
+            
+            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(rx, ry, rw, rh);
+            ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(rx, ry, rw, rh);
+            ctxToUse.beginPath();
+            
+            if (rw > rh) { 
+                if (el.type === 'stairs_up') { for(let i=rx+5; i<rx+rw; i+=5) { ctxToUse.moveTo(i, ry); ctxToUse.lineTo(i, ry+rh); } }
+                else { 
+                    let steps = rw / 5; let dirX = el.w >= 0 ? 1 : -1;
+                    for(let i=0; i<=steps; i++) { 
+                        let cx = el.x + i * 5 * dirX; let t = (i/steps)*(rh/2); 
+                        ctxToUse.moveTo(cx, ry + rh - t); ctxToUse.lineTo(cx, ry + t); 
+                    } 
+                }
+            } else { 
+                if (el.type === 'stairs_up') { for(let i=ry+5; i<ry+rh; i+=5) { ctxToUse.moveTo(rx, i); ctxToUse.lineTo(rx+rw, i); } }
+                else { 
+                    let steps = rh / 5; let dirY = el.h >= 0 ? 1 : -1;
+                    for(let i=0; i<=steps; i++) { 
+                        let cy = el.y + i * 5 * dirY; let t = (i/steps)*(rw/2); 
+                        ctxToUse.moveTo(rx + rw - t, cy); ctxToUse.lineTo(rx + t, cy); 
+                    } 
+                }
+            }
+            ctxToUse.stroke();
+        }
+        else if (el.type === 'door') {
+            const doorLenPx = (6.5/10) * CELL_SIZE;
+            let w = el.dir === 'h' ? doorLenPx : 8; let h = el.dir === 'h' ? 8 : doorLenPx; let rx = el.x - w/2; let ry = el.y - h/2;
+            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(rx, ry, w, h); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(rx, ry, w, h);
+            ctxToUse.beginPath();
+            if (el.dir === 'h') { ctxToUse.moveTo(rx, el.y); ctxToUse.lineTo(rx + w, el.y); } 
+            else { ctxToUse.moveTo(el.x, ry); ctxToUse.lineTo(el.x, ry + h); }
+            ctxToUse.stroke();
+        }
+        else if (el.type === 'secret_door') drawSymbol(ctxToUse, 'S', el.x, el.y, false, theme, font);
+        else if (el.type === 'concealed_door') drawSymbol(ctxToUse, 'C', el.x, el.y, false, theme, font);
+        else if (el.type === 'trap_door') {
+            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(el.x-10, el.y-10, CELL_SIZE, CELL_SIZE); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(el.x-10, el.y-10, CELL_SIZE, CELL_SIZE);
+            ctxToUse.beginPath(); ctxToUse.moveTo(el.x-10, el.y-10); ctxToUse.lineTo(el.x-10+CELL_SIZE, el.y-10+CELL_SIZE); ctxToUse.moveTo(el.x-10+CELL_SIZE, el.y-10); ctxToUse.lineTo(el.x-10, el.y-10+CELL_SIZE); ctxToUse.stroke();
+        }
+        else if (el.type === 'secret_trap') {
+            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(el.x-6, el.y-6, 12, 12); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(el.x-6, el.y-6, 12, 12);
+            drawSymbol(ctxToUse, 's', el.x, el.y, true, theme, font);
+        }
+        else if (el.type === 'text') {
+            ctxToUse.fillStyle = theme.line;
+            let fontSize = '20px'; let fontStyle = 'bold'; let fontFam = font;
+            if(el.style === 'title') { fontSize = '40px'; fontFam = "'Cinzel', serif"; } 
+            else if(el.style === 'room') { fontSize = '24px'; } 
+            else if(el.style === 'number') { fontSize = '12px'; fontFam = "'Courier Prime', monospace"; }
+            else if(el.style === 'note') { fontSize = '16px'; fontStyle = 'italic'; fontFam = "'Caveat', cursive, sans-serif"; }
+            
+            ctxToUse.font = `${fontStyle} ${fontSize} ${fontFam}`; ctxToUse.textAlign = 'center'; ctxToUse.textBaseline = 'middle';
+            ctxToUse.strokeStyle = theme.textOutline; ctxToUse.lineWidth = el.style === 'title' ? 6 : (el.style==='number' ? 3 : 4);
+            ctxToUse.strokeText(el.text, el.x, el.y); ctxToUse.fillText(el.text, el.x, el.y);
+        }
+    }
+
+    function drawSymbol(ctxToUse, char, x, y, small, theme, font) {
+        ctxToUse.fillStyle = theme.line; ctxToUse.font = `bold ${small ? '14px' : '20px'} ${font}`;
+        ctxToUse.textAlign = 'center'; ctxToUse.textBaseline = 'middle';
+        ctxToUse.strokeStyle = theme.textOutline; ctxToUse.lineWidth = small ? 2 : 4;
+        ctxToUse.strokeText(char, x, y); ctxToUse.fillText(char, x, y);
+    }
+
+    function hitTest(point, el) {
+        if (['rect', 'diamond', 'oval', 'ngon', 'stairs_up', 'stairs_down'].includes(el.type)) {
+            let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+            const rw = Math.abs(el.w); const rh = Math.abs(el.h);
+            if (el.type === 'rect' && (el.r || 0) > 0) {
+                const p = new Path2D();
+                addRoundedRectToPath(p, rx, ry, rw, rh, el.r || 0);
+                return ctx.isPointInPath(p, point.x, point.y);
+            }
+            if (el.type === 'diamond') {
+                const p = new Path2D(); addDiamondToPath(p, rx, ry, rw, rh);
+                return ctx.isPointInPath(p, point.x, point.y);
+            }
+            if (el.type === 'oval') {
+                const p = new Path2D(); addOvalToPath(p, rx, ry, rw, rh);
+                return ctx.isPointInPath(p, point.x, point.y);
+            }
+            if (el.type === 'ngon') {
+                const p = new Path2D(); addNgonToPath(p, rx, ry, rw, rh, el.sides || 6, el.rotation || 0);
+                return ctx.isPointInPath(p, point.x, point.y);
+            }
+            return (point.x >= rx && point.x <= rx + rw && point.y >= ry && point.y <= ry + rh);
+        }
+        if (el.type === 'poly' || el.type === 'water_body' || el.type === 'stream' || el.type === 'corridor' || el.type === 'contour') {
+            const path = new Path2D(); 
+            if (el.type === 'corridor') {
+                addCorridorToPath(path, el.points, el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE);
+            } else if (el.type === 'stream' && el.w !== undefined) {
+                addWavyLineToPath(path, el.points);
+                ctx.lineWidth = el.w;
+                return ctx.isPointInStroke(path, point.x, point.y);
+            } else if (el.type === 'contour') {
+                const mode = (el.mode === 'smooth') ? 'smooth' : 'straight';
+                if (mode === 'smooth') addSmoothLineToPath(path, el.points);
+                else {
+                    path.moveTo(el.points[0].x, el.points[0].y);
+                    for(let i=1; i<el.points.length; i++) path.lineTo(el.points[i].x, el.points[i].y);
+                }
+                ctx.lineWidth = el.w || 2;
+                return ctx.isPointInStroke(path, point.x, point.y);
+            } else {
+                const mode = (el.mode === 'smooth') ? 'smooth' : 'straight';
+                if (mode === 'smooth') addSmoothClosedPath(path, el.points);
+                else {
+                    path.moveTo(el.points[0].x, el.points[0].y);
+                    for(let i=1; i<el.points.length; i++) path.lineTo(el.points[i].x, el.points[i].y);
+                    path.closePath();
+                }
+            }
+            return ctx.isPointInPath(path, point.x, point.y);
+        }
+        if (['text', 'secret_door', 'concealed_door'].includes(el.type)) return (Math.abs(point.x - el.x) < 20 && Math.abs(point.y - el.y) < 20);
+        if (['door', 'trap_door', 'secret_trap'].includes(el.type)) return (Math.abs(point.x - el.x) <= CELL_SIZE && Math.abs(point.y - el.y) <= CELL_SIZE);
+        return false;
+    }
+
+    function checkHandles(pos, el) {
+        if (!el) return null;
+        let c = getElementCenter(el);
+        if (el.type !== 'text') {
+            const handleY = c.y - (el.h ? Math.abs(el.h)/2 : CELL_SIZE) - (20/scale);
+            if (Math.abs(pos.x - c.x) <= 10/scale && Math.abs(pos.y - handleY) <= 10/scale) return 'rotate';
+        }
+        if (['rect', 'diamond', 'oval', 'ngon', 'stairs_up', 'stairs_down'].includes(el.type)) {
+            let rx = el.w < 0 ? el.x + el.w : el.x; let ry = el.h < 0 ? el.y + el.h : el.y;
+            let rw = Math.abs(el.w); let rh = Math.abs(el.h);
+            const hs = 10 / scale; 
+            if (Math.abs(pos.x - rx) <= hs && Math.abs(pos.y - ry) <= hs) return 'tl';
+            if (Math.abs(pos.x - (rx + rw)) <= hs && Math.abs(pos.y - ry) <= hs) return 'tr';
+            if (Math.abs(pos.x - rx) <= hs && Math.abs(pos.y - (ry + rh)) <= hs) return 'bl';
+            if (Math.abs(pos.x - (rx + rw)) <= hs && Math.abs(pos.y - (ry + rh)) <= hs) return 'br';
+        }
+        return null;
+    }
+
+    function updateCursor() {
+        if (currentTool === 'move' && selectedElement && !isDraggingEl && !isResizing) {
+            if (['poly', 'water_body', 'corridor', 'stream', 'contour'].includes(selectedElement.type)) {
+                let isClosed = ['poly', 'water_body'].includes(selectedElement.type);
+                const ptIdx = isPointEditMode ? getPolyPointIndex(currentMousePos, selectedElement.points) : -1;
+                hoverVertexIndex = ptIdx;
+                if (isPointEditMode) {
+                    // Open paths: Shift+click anywhere adds at the active end.
+                    if (!isClosed && isShiftDown) {
+                        canvas.className = 'cursor-add'; return;
+                    }
+                    if (isShiftDown && getPolySegmentIndex(currentMousePos, selectedElement.points, isClosed) !== -1) {
+                        canvas.className = 'cursor-add'; return;
+                    }
+                    if (ptIdx !== -1) {
+                        canvas.className = 'cursor-vertex'; return;
+                    }
+                }
+            } else {
+                hoverVertexIndex = -1;
+            }
+            const h = checkHandles(currentMousePos, selectedElement);
+            if(h==='rotate') canvas.className = 'rotating';
+            else if(h==='tl'||h==='br') canvas.className = 'resizing-nw';
+            else if(h==='tr'||h==='bl') canvas.className = 'resizing-ne';
+            else canvas.className = 'moving';
+        } else if (!isDraggingEl && !isResizing) {
+            hoverVertexIndex = -1;
+            canvas.className = currentTool === 'pan' ? 'panning' : (currentTool === 'move' ? 'moving' : '');
+        }
+    }
+
+    // --- Interaction ---
+    function isClickNearVectorElement(pos, el, thresholdWorld) {
+        if (!el || !pos || !Number.isFinite(thresholdWorld)) return false;
+        if (!['poly', 'water_body', 'corridor', 'stream', 'contour'].includes(el.type)) return false;
+        if (!Array.isArray(el.points) || el.points.length < 2) return false;
+        const path = new Path2D();
+        if (el.type === 'corridor') {
+            addCorridorToPath(path, el.points, el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE);
+            // Corridor is a filled shape; near = inside or near border.
+            if (ctx.isPointInPath(path, pos.x, pos.y)) return true;
+            const prevLW = ctx.lineWidth;
+            ctx.lineWidth = Math.max(1, thresholdWorld * 2);
+            const hit = ctx.isPointInStroke(path, pos.x, pos.y);
+            ctx.lineWidth = prevLW;
+            return hit;
+        }
+        if (el.type === 'stream' || el.type === 'contour') {
+            path.moveTo(el.points[0].x, el.points[0].y);
+            for (let i = 1; i < el.points.length; i++) path.lineTo(el.points[i].x, el.points[i].y);
+            const prevLW = ctx.lineWidth;
+            const baseW = (el.type === 'stream' ? (el.w || CELL_SIZE) : (el.w || 2));
+            ctx.lineWidth = baseW + Math.max(1, thresholdWorld * 2);
+            const hit = ctx.isPointInStroke(path, pos.x, pos.y);
+            ctx.lineWidth = prevLW;
+            return hit;
+        }
+        // poly / water_body: closed polygon.
+        path.moveTo(el.points[0].x, el.points[0].y);
+        for (let i = 1; i < el.points.length; i++) path.lineTo(el.points[i].x, el.points[i].y);
+        path.closePath();
+        if (ctx.isPointInPath(path, pos.x, pos.y)) return true;
+        const prevLW = ctx.lineWidth;
+        ctx.lineWidth = Math.max(1, thresholdWorld * 2);
+        const hit = ctx.isPointInStroke(path, pos.x, pos.y);
+        ctx.lineWidth = prevLW;
+        return hit;
+    }
+
+    function handleInputStart(e) {
+        if(e.type === 'touchstart' && e.touches.length > 1) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX; const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const pos = screenToWorld(clientX, clientY);
+
+        let currentTime = Date.now();
+        let isDoubleClick = (currentTime - lastClickTime < 300);
+        lastClickTime = currentTime;
+
+        if (isDoubleClick && (currentTool === 'poly' || currentTool === 'stream' || currentTool === 'corridor' || currentTool === 'water_body' || currentTool === 'contour')) {
+            finishPolyAction();
+            return;
+        }
+
+        if (currentTool === 'pan' || (e.button === 1 || e.button === 2)) { isPanning = true; lastMouseX = clientX; lastMouseY = clientY; return; }
+
+        const activeLayer = getActiveLayer();
+        
+        if (currentTool === 'move') {
+            if (activeLayer && !activeLayer.visible) {
+                return alert("Active layer is hidden. Unhide it in the Layers panel (eye icon) to select/edit elements.");
+            }
+            if (activeLayer && activeLayer.visible) {
+                // Polygon point editing logic (point-edit mode only)
+                if (isPointEditMode && selectedElement && ['poly', 'water_body', 'corridor', 'stream', 'contour'].includes(selectedElement.type)) {
+                    let isClosed = ['poly', 'water_body'].includes(selectedElement.type);
+                    if (!isShiftDown) {
+                        // Click+drag on an existing point = drag that vertex.
+                        let ptIdx = getPolyPointIndex(pos, selectedElement.points);
+                        if (ptIdx !== -1) {
+                            if (!isClosed) {
+                                const lastIdx = selectedElement.points.length - 1;
+                                if (ptIdx === 0) pointEditActiveEnd = 'start';
+                                else if (ptIdx === lastIdx) pointEditActiveEnd = 'end';
+                            }
+                            dragVertexIndex = ptIdx;
+                            isDraggingEl = true;
+                            dragStartWorld = { ...pos };
+                            dragStartCoords = JSON.parse(JSON.stringify(selectedElement));
+                            return;
+                        }
+                    }
+                    if (isShiftDown) {
+                        // Shift+click on existing point = remove (if enough points left)
+                        let ptIdx = getPolyPointIndex(pos, selectedElement.points);
+                        if (ptIdx !== -1 && selectedElement.points.length > (isClosed ? 3 : 2)) {
+                            selectedElement.points.splice(ptIdx, 1);
+                            pushHistory(); render(); return;
+                        }
+                        // Shift+click on segment = add intermediate point
+                        let segIdx = getPolySegmentIndex(pos, selectedElement.points, isClosed);
+                        if (segIdx !== -1) {
+                            selectedElement.points.splice(segIdx + 1, 0, {x: snap(pos.rawX), y: snap(pos.rawY)});
+                            pushHistory(); render(); return;
+                        }
+                        // Open paths: Shift+click anywhere adds point at the active end.
+                        if (!isClosed) {
+                            const newPt = { x: snap(pos.rawX), y: snap(pos.rawY) };
+                            if (pointEditActiveEnd === 'start') selectedElement.points.unshift(newPt);
+                            else selectedElement.points.push(newPt);
+                            pushHistory(); render(); return;
+                        }
+                    }
+                }
+
+                if (selectedElement) {
+                    resizeHandle = checkHandles(pos, selectedElement);
+                    if (resizeHandle) { isResizing = true; dragStartWorld = { ...pos }; dragStartCoords = JSON.parse(JSON.stringify(selectedElement)); return; }
+                }
+                let hit = false;
+                for (let i = activeLayer.elements.length - 1; i >= 0; i--) {
+                    if (hitTest(pos, activeLayer.elements[i])) {
+                        const prevSelected = selectedElement;
+                        selectedElement = activeLayer.elements[i];
+                        isDraggingEl = true; dragStartWorld = { ...pos }; dragStartCoords = JSON.parse(JSON.stringify(selectedElement));
+                        
+                        dragLinkedEls = [];
+                        if (selectedElement.linkId) {
+                            dungeon.levels.forEach(lvl => lvl.layers.forEach(lay => {
+                                lay.elements.forEach(eLnk => {
+                                    if (eLnk.linkId === selectedElement.linkId && eLnk !== selectedElement) {
+                                        dragLinkedEls.push({ el: eLnk, origX: eLnk.x, origY: eLnk.y, origW: eLnk.w, origH: eLnk.h });
+                                    }
+                                });
+                            }));
+                        }
+
+                        if (selectedElement.type === 'text') {
+                            editingTextEl = selectedElement; textInput.value = selectedElement.text; textStyle.value = selectedElement.style || 'label';
+                            textPanel.classList.remove('hidden'); textHintPlace.classList.add('hidden'); btnTextApply.classList.remove('hidden');
+                            movePanel.classList.add('hidden');
+                        } else { editingTextEl = null; textPanel.classList.add('hidden'); syncMovePanelUI(); }
+                        
+                        // Do not force-exit point-edit if you clicked the same element; only exit when switching targets.
+                        if (prevSelected !== selectedElement) {
+                            isPointEditMode = false;
+                            hoverVertexIndex = -1;
+                            pointEditActiveEnd = 'end';
+                        }
+                        hit = true; updateCursor(); render(); break;
+                    }
+                }
+                if(!hit) {
+                    const thresholdWorld = 30 / scale;
+                    if (isPointEditMode && selectedElement && isClickNearVectorElement(pos, selectedElement, thresholdWorld)) {
+                        // Stay in point-edit mode; user clicked near the active element.
+                        updateCursor(); render(); return;
+                    }
+                    selectedElement = null; editingTextEl = null; dragLinkedEls = []; isPointEditMode = false; hoverVertexIndex = -1; textPanel.classList.add('hidden'); syncMovePanelUI(); updateCursor(); render();
+                }
+            }
+            return;
+        }
+        
+        if (currentTool === 'eraser') {
+            if (activeLayer && activeLayer.visible) {
+                for (let i = activeLayer.elements.length - 1; i >= 0; i--) {
+                    let elToErase = activeLayer.elements[i];
+                    if (hitTest(pos, elToErase)) { 
+                        if (elToErase.linkId) {
+                            dungeon.levels.forEach(lvl => lvl.layers.forEach(lay => {
+                                lay.elements = lay.elements.filter(e => e.linkId !== elToErase.linkId);
+                            }));
+                        } else {
+                            activeLayer.elements.splice(i, 1); 
+                        }
+                        if(selectedElement && selectedElement.linkId === elToErase.linkId) { selectedElement = null; dragLinkedEls = []; }
+                        else if(selectedElement === elToErase) selectedElement = null; 
+                        
+                        pushHistory(); render(); return; 
+                    }
+                }
+            } return;
+        }
+
+        if(!activeLayer || !activeLayer.visible) return alert("Current layer is hidden.");
+
+        if (currentTool === 'poly' || currentTool === 'stream' || currentTool === 'corridor' || currentTool === 'water_body' || currentTool === 'contour') {
+            let nextPoint = {x: pos.x, y: pos.y};
+            if (currentTool === 'corridor' && currentPoly.length > 0) {
+                let allowDiag = document.getElementById('corr-diag').checked;
+                nextPoint = getProjectedPoint(currentPoly[currentPoly.length - 1], pos, allowDiag);
+            }
+
+            if (currentPoly.length > 0 && !isShiftDown) {
+                let startP = currentPoly[0];
+                let dist = Math.hypot(nextPoint.x - startP.x, nextPoint.y - startP.y);
+                if (dist <= 10/scale && (currentTool === 'poly' || currentTool === 'water_body' ? currentPoly.length > 2 : true)) {
+                    finishPolyAction(); return;
+                }
+            }
+
+            if (currentPoly.length === 0 || currentPoly[currentPoly.length-1].x !== nextPoint.x || currentPoly[currentPoly.length-1].y !== nextPoint.y) {
+                currentPoly.push(nextPoint);
+            }
+            if(currentPoly.length > 0) {
+                if(currentTool === 'poly') document.getElementById('btn-finish-poly').classList.remove('hidden');
+                else if(currentTool === 'stream') document.getElementById('btn-finish-stream').classList.remove('hidden');
+                else if(currentTool === 'water_body') document.getElementById('btn-finish-water').classList.remove('hidden');
+                else if(currentTool === 'corridor') document.getElementById('btn-finish-corridor').classList.remove('hidden');
+                else document.getElementById('btn-finish-contour').classList.remove('hidden');
+            }
+            render(); return;
+        }
+
+        if (currentTool === 'text') {
+            if (textInput.value.trim() !== '') {
+                const lvl = getActiveLevel();
+                const textLayer = lvl ? getLayerByKey(lvl, 'text') : null;
+                textLayer?.elements.push({ type: 'text', x: pos.x, y: pos.y, text: textInput.value, style: textStyle.value });
+                textInput.value = ''; pushHistory(); render();
+            } return;
+        }
+
+        const symbolTools = ['door', 'secret_door', 'concealed_door', 'trap_door', 'secret_trap'];
+        if (symbolTools.includes(currentTool)) {
+            let el = { type: currentTool, x: pos.x, y: pos.y };
+            if (currentTool === 'door') { const modX = pos.rawX % CELL_SIZE; const modY = pos.rawY % CELL_SIZE; el.dir = (Math.abs(modX - CELL_SIZE/2) < Math.abs(modY - CELL_SIZE/2)) ? 'h' : 'v'; }
+            activeLayer.elements.push(el); pushHistory(); render(); return;
+        }
+
+        if (['rect', 'stairs_up', 'stairs_down'].includes(currentTool)) {
+            isDrawing = true;
+            startX = pos.x; startY = pos.y;
+            if (currentTool === 'rect') {
+                const type = (roomShapeType === 'diamond' || roomShapeType === 'oval' || roomShapeType === 'ngon') ? roomShapeType : 'rect';
+                const base = { type, x: startX, y: startY, w: 0, h: 0 };
+                if (type === 'rect') {
+                    base.r = ((roomRectRoundFt || 0) / 10) * CELL_SIZE;
+                } else if (type === 'ngon') {
+                    base.sides = roomNgonSidesValue || 6;
+                }
+                previewElement = base;
+            } else {
+                previewElement = { type: currentTool, x: startX, y: startY, w: 0, h: 0 };
+            }
+        }
+    }
+
+    function handleInputMove(e) {
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX; const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        if (isPanning) { panX += (clientX - lastMouseX); panY += (clientY - lastMouseY); lastMouseX = clientX; lastMouseY = clientY; render(); return; }
+
+        const pos = screenToWorld(clientX, clientY);
+        currentMousePos = pos; updateCursor();
+
+        if (!isDrawing && !isPanning && !isDraggingEl && !isResizing) { hoverPos = pos; } 
+        else { hoverPos = null; }
+
+        if (isResizing && selectedElement) {
+            if (resizeHandle === 'rotate') {
+                let c = getElementCenter(dragStartCoords);
+                let angle = Math.atan2(pos.y - c.y, pos.x - c.x);
+                let startAngle = Math.atan2(dragStartWorld.y - c.y, dragStartWorld.x - c.x);
+                let delta = angle - startAngle;
+
+                if (selectedElement.points) {
+                    selectedElement.points = rotatePoly(dragStartCoords.points, c, delta);
+                } else {
+                    let snapDelta = Math.round(delta / (Math.PI/2)) * (Math.PI/2);
+                    if (Math.abs(snapDelta) >= Math.PI/2) {
+                        let steps = Math.abs(Math.round(snapDelta / (Math.PI/2)));
+                        if (steps % 2 !== 0) { 
+                            let newW = dragStartCoords.h || CELL_SIZE; let newH = dragStartCoords.w || CELL_SIZE;
+                            selectedElement.x = c.x - newW/2; selectedElement.y = c.y - newH/2;
+                            if(selectedElement.w !== undefined) { selectedElement.w = newW; selectedElement.h = newH; }
+                            if(selectedElement.type === 'door') selectedElement.dir = dragStartCoords.dir === 'h' ? 'v' : 'h';
+                        } else { 
+                            selectedElement.x = dragStartCoords.x; selectedElement.y = dragStartCoords.y;
+                            if(selectedElement.w !== undefined) { selectedElement.w = dragStartCoords.w; selectedElement.h = dragStartCoords.h; }
+                            if(selectedElement.type === 'door') selectedElement.dir = dragStartCoords.dir;
+                        }
+                    }
+                }
+            } else {
+                const deltaX = snap(pos.x - dragStartCoords.x); const deltaY = snap(pos.y - dragStartCoords.y);
+                if (resizeHandle === 'br') { selectedElement.w = deltaX; selectedElement.h = deltaY; }
+                else if (resizeHandle === 'tl') { selectedElement.x = dragStartCoords.x + deltaX; selectedElement.y = dragStartCoords.y + deltaY; selectedElement.w = dragStartCoords.w - deltaX; selectedElement.h = dragStartCoords.h - deltaY; }
+                else if (resizeHandle === 'tr') { selectedElement.y = dragStartCoords.y + deltaY; selectedElement.w = deltaX; selectedElement.h = dragStartCoords.h - deltaY; }
+                else if (resizeHandle === 'bl') { selectedElement.x = dragStartCoords.x + deltaX; selectedElement.w = dragStartCoords.w - deltaX; selectedElement.h = deltaY; }
+
+                if (isShiftDown && isRoomShapeType(selectedElement.type) && ['br', 'tl', 'tr', 'bl'].includes(resizeHandle)) {
+                    const startW = Math.max(SUB_GRID, Math.abs(dragStartCoords.w || CELL_SIZE));
+                    const startH = Math.max(SUB_GRID, Math.abs(dragStartCoords.h || CELL_SIZE));
+                    const ratio = startW / startH;
+                    let w = selectedElement.w || SUB_GRID;
+                    let h = selectedElement.h || SUB_GRID;
+                    const signW = Math.sign(w) || 1;
+                    const signH = Math.sign(h) || 1;
+                    const absW = Math.abs(w);
+                    const absH = Math.abs(h);
+                    if (absW / Math.max(1, absH) > ratio) h = signH * (absW / ratio);
+                    else w = signW * (absH * ratio);
+                    w = snap(w);
+                    h = snap(h);
+                    selectedElement.w = w;
+                    selectedElement.h = h;
+                    const right = dragStartCoords.x + dragStartCoords.w;
+                    const bottom = dragStartCoords.y + dragStartCoords.h;
+                    if (resizeHandle === 'tl') { selectedElement.x = right - w; selectedElement.y = bottom - h; }
+                    else if (resizeHandle === 'tr') { selectedElement.x = dragStartCoords.x; selectedElement.y = bottom - h; }
+                    else if (resizeHandle === 'bl') { selectedElement.x = right - w; selectedElement.y = dragStartCoords.y; }
+                    else { selectedElement.x = dragStartCoords.x; selectedElement.y = dragStartCoords.y; }
+                }
+            }
+            
+            dragLinkedEls.forEach(link => {
+                if (selectedElement.type === 'stairs_up' || selectedElement.type === 'stairs_down') {
+                    syncLinkedStairs(selectedElement, link.el);
+                } else {
+                    link.el.x = link.origX + (selectedElement.x - dragStartCoords.x);
+                    link.el.y = link.origY + (selectedElement.y - dragStartCoords.y);
+                    if (link.el.w !== undefined) {
+                        link.el.w = selectedElement.w; link.el.h = selectedElement.h;
+                    }
+                }
+            });
+
+            render(); return;
+        }
+
+        if (isDraggingEl && selectedElement) {
+            const deltaX = snap(pos.x - dragStartWorld.x); const deltaY = snap(pos.y - dragStartWorld.y);
+            if (selectedElement.points) {
+                if (dragVertexIndex !== null && dragVertexIndex >= 0 && dragVertexIndex < dragStartCoords.points.length) {
+                    selectedElement.points = dragStartCoords.points.map((p, idx) => (
+                        idx === dragVertexIndex ? { x: p.x + deltaX, y: p.y + deltaY } : { x: p.x, y: p.y }
+                    ));
+                } else {
+                    selectedElement.points = dragStartCoords.points.map(p => ({ x: p.x + deltaX, y: p.y + deltaY }));
+                }
+            } 
+            else { selectedElement.x = dragStartCoords.x + deltaX; selectedElement.y = dragStartCoords.y + deltaY; }
+            
+            dragLinkedEls.forEach(link => {
+                if (selectedElement.type === 'stairs_up' || selectedElement.type === 'stairs_down') {
+                    syncLinkedStairs(selectedElement, link.el);
+                } else {
+                    link.el.x = link.origX + deltaX; link.el.y = link.origY + deltaY;
+                }
+            });
+
+            render(); return;
+        }
+
+        if (isDrawing && previewElement) { previewElement.w = pos.x - startX; previewElement.h = pos.y - startY; render(); }
+        else { render(); } 
+    }
+
+    function handleInputEnd(e) {
+        if (isPanning) { isPanning = false; return; }
+        if (isResizing) { isResizing = false; resizeHandle = null; dragVertexIndex = null; normalizeRect(selectedElement); dragLinkedEls.forEach(lnk => normalizeRect(lnk.el)); pushHistory(); render(); return; }
+        if (isDraggingEl) { isDraggingEl = false; resizeHandle = null; dragVertexIndex = null; pushHistory(); render(); return; }
+        if (!isDrawing) return;
+        isDrawing = false;
+        
+        if (previewElement) {
+            if (Math.abs(previewElement.w) > 0 && Math.abs(previewElement.h) > 0) {
+                const lvl = getActiveLevel();
+                const targetLayer = lvl ? getLayerForElementTypeOnLevel(lvl, previewElement.type) : null;
+                if (targetLayer) {
+                    let newEl = normalizeRect({...previewElement});
+                    targetLayer.elements.push(newEl); 
+                    
+                    if (newEl.type === 'stairs_up' || newEl.type === 'stairs_down') {
+                        newEl.linkId = Date.now().toString(36) + Math.random().toString(36).substring(2);
+                        let lvlIdx = dungeon.levels.findIndex(l => l.id === dungeon.activeLevelId);
+                        let offset_x = Math.abs(newEl.w) > Math.abs(newEl.h) ? newEl.w : 0;
+                        let offset_y = Math.abs(newEl.w) > Math.abs(newEl.h) ? 0 : newEl.h;
+
+                        if (newEl.type === 'stairs_up' && lvlIdx > 0) {
+                            const otherLvl = dungeon.levels[lvlIdx - 1];
+                            const otherLayer = getLayerForElementTypeOnLevel(otherLvl, 'stairs_down');
+                            otherLayer?.elements.push({...newEl, type: 'stairs_down', x: newEl.x - offset_x, y: newEl.y - offset_y, w: newEl.w, h: newEl.h, linkId: newEl.linkId});
+                        } else if (newEl.type === 'stairs_down' && lvlIdx < dungeon.levels.length - 1) {
+                            const otherLvl = dungeon.levels[lvlIdx + 1];
+                            const otherLayer = getLayerForElementTypeOnLevel(otherLvl, 'stairs_up');
+                            otherLayer?.elements.push({...newEl, type: 'stairs_up', x: newEl.x + offset_x, y: newEl.y + offset_y, w: newEl.w, h: newEl.h, linkId: newEl.linkId});
+                        }
+                    }
+                    pushHistory(); 
+                }
+            }
+            previewElement = null; render();
+        }
+    }
+
+    // Canvas Events
+    canvas.addEventListener('mousedown', handleInputStart);
+    window.addEventListener('mousemove', handleInputMove);
+    window.addEventListener('mouseup', handleInputEnd);
+    canvas.addEventListener('contextmenu', e => e.preventDefault()); 
+    canvas.addEventListener('touchstart', handleInputStart, {passive: false});
+    window.addEventListener('touchmove', handleInputMove, {passive: false});
+    window.addEventListener('touchend', handleInputEnd);
+    
+    canvas.addEventListener('dblclick', (e) => {
+        const clientX = e.clientX;
+        const clientY = e.clientY;
+        const pos = screenToWorld(clientX, clientY);
+
+        if (currentTool === 'move' && selectedElement && ['poly', 'water_body', 'corridor', 'stream', 'contour'].includes(selectedElement.type)) {
+            // Toggle point-edit mode for the current vector element
+            isPointEditMode = !isPointEditMode;
+            hoverVertexIndex = -1;
+            dragVertexIndex = null;
+            pointEditActiveEnd = 'end';
+            render();
+            return;
+        }
+
+        if(currentTool === 'move' && selectedElement && selectedElement.type === 'text') {
+            editingTextEl = selectedElement; textInput.value = selectedElement.text; textStyle.value = selectedElement.style || 'label';
+            textPanel.classList.remove('hidden'); textHintPlace.classList.add('hidden'); btnTextApply.classList.remove('hidden');
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'Delete' || e.key === 'Backspace') && (currentTool === 'poly' || currentTool === 'corridor' || currentTool === 'stream' || currentTool === 'water_body' || currentTool === 'contour') && currentPoly.length > 0) {
+            e.preventDefault();
+            if (currentPoly.length === 1) {
+                currentPoly = [];
+                document.getElementById('btn-finish-poly').classList.add('hidden');
+                document.getElementById('btn-finish-corridor').classList.add('hidden');
+                document.getElementById('btn-finish-stream').classList.add('hidden');
+                document.getElementById('btn-finish-water').classList.add('hidden');
+                document.getElementById('btn-finish-contour').classList.add('hidden');
+            } else {
+                currentPoly.pop();
+            }
+            render();
+        }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+        const zoomAmount = e.deltaY > 0 ? 0.9 : 1.1; const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left; const mouseY = e.clientY - rect.top;
+        const worldX = (mouseX - panX) / scale; const worldY = (mouseY - panY) / scale;
+        scale *= zoomAmount; panX = mouseX - worldX * scale; panY = mouseY - worldY * scale; render();
+    }, {passive: true});
+
+
+    // --- Advanced Export Studio ---
+    const exportModal = document.getElementById('export-modal');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const prevCtx = previewCanvas.getContext('2d');
+
+    const expIncTitle = document.getElementById('exp-inc-title');
+    const expTitleText = document.getElementById('exp-title-text');
+    const expKeyPos = document.getElementById('exp-key-pos');
+    const expMargin = document.getElementById('exp-margin');
+    const expBorder = document.getElementById('exp-border');
+    const expScale = document.getElementById('exp-scale');
+    const expScaleCustom = document.getElementById('exp-scale-custom');
+
+    document.getElementById('btn-open-export').onclick = () => {
+        expTitleText.value = settings.mapName;
+        exportModal.classList.remove('hidden');
+        renderExportPreview();
+    };
+    document.getElementById('btn-close-export').onclick = () => exportModal.classList.add('hidden');
+    document.getElementById('btn-close-export-x').onclick = () => exportModal.classList.add('hidden');
+    
+    function getExportScale() {
+        if (expScale.value === 'custom') {
+            const v = Math.round(parseFloat(expScaleCustom.value));
+            if (!Number.isFinite(v)) return 1;
+            return Math.max(1, Math.min(10, v));
+        }
+        const n = Math.round(parseFloat(expScale.value));
+        if (!Number.isFinite(n) || n < 1) return 1;
+        return Math.max(1, Math.min(10, n));
+    }
+
+    function syncExportScaleUI() {
+        const isCustom = expScale.value === 'custom';
+        expScaleCustom.classList.toggle('hidden', !isCustom);
+        if (isCustom) {
+            expScaleCustom.value = String(getExportScale());
+        }
+    }
+
+    expScale.addEventListener('change', () => { syncExportScaleUI(); renderExportPreview(); });
+    expScaleCustom.addEventListener('input', renderExportPreview);
+    expScaleCustom.addEventListener('change', renderExportPreview);
+
+    [expIncTitle, expTitleText, expKeyPos, expMargin, expBorder].forEach(el => {
+        el.addEventListener('input', renderExportPreview);
+        el.addEventListener('change', renderExportPreview);
+    });
+
+    function drawLegend(ctxToUse, startX, startY, theme, font) {
+        ctxToUse.fillStyle = theme.keyBg; ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2;
+        ctxToUse.font = `bold 12px ${font}`; ctxToUse.textAlign = 'left'; ctxToUse.textBaseline = 'middle';
+        
+        const items = [
+            { label: 'DOOR', draw: (x,y) => { ctxToUse.fillStyle=theme.floor; ctxToUse.fillRect(x,y,20,10); ctxToUse.strokeStyle=theme.line; ctxToUse.strokeRect(x,y,20,10); ctxToUse.beginPath(); ctxToUse.moveTo(x, y+5); ctxToUse.lineTo(x+20, y+5); ctxToUse.stroke(); } },
+            { label: 'SECRET DOOR', draw: (x,y) => { drawSymbol(ctxToUse, 'S', x+10, y+5, true, theme, font); } },
+            { label: 'CONCEALED DOOR', draw: (x,y) => { drawSymbol(ctxToUse, 'C', x+10, y+5, true, theme, font); } },
+            { label: 'TRAP DOOR', draw: (x,y) => { ctxToUse.fillStyle=theme.floor; ctxToUse.fillRect(x,y-5,20,20); ctxToUse.strokeStyle=theme.line; ctxToUse.strokeRect(x,y-5,20,20); ctxToUse.beginPath(); ctxToUse.moveTo(x,y-5); ctxToUse.lineTo(x+20,y+15); ctxToUse.moveTo(x+20,y-5); ctxToUse.lineTo(x,y+15); ctxToUse.stroke(); } },
+            { label: 'SECRET TRAP DOOR', draw: (x,y) => { ctxToUse.fillStyle=theme.floor; ctxToUse.fillRect(x+4,y-1,12,12); ctxToUse.strokeStyle=theme.line; ctxToUse.strokeRect(x+4,y-1,12,12); drawSymbol(ctxToUse, 's', x+10, y+5, true, theme, font); } },
+            { label: 'STAIRS UP', draw: (x,y) => { ctxToUse.fillStyle=theme.floor; ctxToUse.fillRect(x,y-5,30,20); ctxToUse.strokeStyle=theme.line; ctxToUse.strokeRect(x,y-5,30,20); ctxToUse.beginPath(); for(let i=x+5;i<x+30;i+=5){ctxToUse.moveTo(i,y-5); ctxToUse.lineTo(i,y+15);} ctxToUse.stroke(); } },
+            { label: 'STAIRS DOWN', draw: (x,y) => { ctxToUse.fillStyle=theme.floor; ctxToUse.fillRect(x,y-5,30,20); ctxToUse.strokeStyle=theme.line; ctxToUse.strokeRect(x,y-5,30,20); ctxToUse.beginPath(); let s=30/5; for(let i=0;i<=s;i++){let cx=x+i*5; let t=(i/s)*(10); ctxToUse.moveTo(cx,y-5+t); ctxToUse.lineTo(cx,y+15-t);} ctxToUse.stroke(); } }
+        ];
+
+        ctxToUse.fillStyle = theme.keyText; 
+        ctxToUse.font = `bold 16px ${font}`;
+        ctxToUse.fillText("KEY / LEGEND", startX + 10, startY + 20);
+        ctxToUse.beginPath(); ctxToUse.moveTo(startX + 10, startY + 30); ctxToUse.lineTo(startX + 210, startY + 30); ctxToUse.stroke();
+        
+        ctxToUse.font = `bold 12px ${font}`;
+        let curY = startY + 50;
+        const lineHeight = 30;
+        items.forEach(item => { ctxToUse.fillStyle = theme.keyText; ctxToUse.textAlign = 'left'; ctxToUse.fillText(item.label, startX + 10, curY); item.draw(startX + 160, curY - 5); curY += lineHeight; });
+    }
+
+    function generateExportCanvas(exportScaleFactor = 1) {
+        const expCanvas = document.createElement('canvas'); const eCtx = expCanvas.getContext('2d');
+        const mapW = (settings.mapWidthFt / 10) * CELL_SIZE; const mapH = (settings.mapHeightFt / 10) * CELL_SIZE;
+        const margin = parseInt(expMargin.value) || 0;
+        const titleSpace = expIncTitle.checked ? 60 : 0;
+        const legendW = expKeyPos.value === 'right' ? 200 : 0; const legendH = expKeyPos.value === 'bottom' ? 280 : 0;
+        const totalW = mapW + (margin * 2) + legendW; const totalH = mapH + (margin * 2) + titleSpace + legendH;
+
+        const s = Math.max(1, Number.isFinite(exportScaleFactor) ? exportScaleFactor : 1);
+        expCanvas.width = Math.round(totalW * s);
+        expCanvas.height = Math.round(totalH * s);
+        eCtx.setTransform(s, 0, 0, s, 0, 0);
+        
+        eCtx.fillStyle = '#ffffff';
+        eCtx.fillRect(0, 0, totalW, totalH);
+        
+        eCtx.save(); eCtx.translate(margin, margin + titleSpace);
+        
+        const oldSel = selectedElement; selectedElement = null; hoverPos = null;
+        render(eCtx, true, 1, 0, 0); 
+        selectedElement = oldSel; eCtx.restore();
+
+        if (expKeyPos.value !== 'none') {
+            let legX = expKeyPos.value === 'right' ? margin + mapW + 20 : margin;
+            let legY = expKeyPos.value === 'bottom' ? margin + titleSpace + mapH + 20 : margin + titleSpace;
+            drawLegend(eCtx, legX, legY, currentTheme, settings.font);
+        }
+
+        if (expIncTitle.checked && expTitleText.value) {
+            eCtx.fillStyle = currentTheme.keyText || currentTheme.line; eCtx.font = `bold 36px 'Cinzel', serif`;
+            eCtx.textAlign = 'center'; eCtx.textBaseline = 'top'; eCtx.fillText(expTitleText.value, totalW / 2, margin + 10);
+        }
+
+        if (expBorder.value !== 'none') {
+            eCtx.strokeStyle = currentTheme.border || currentTheme.line;
+            let bm = margin / 2; if (bm < 5) bm = 5;
+            eCtx.lineWidth = 4; eCtx.strokeRect(bm, bm, totalW - (bm*2), totalH - (bm*2));
+            if (expBorder.value === 'double') { eCtx.lineWidth = 1; eCtx.strokeRect(bm + 6, bm + 6, totalW - (bm*2) - 12, totalH - (bm*2) - 12); }
+        }
+        return expCanvas;
+    }
+
+    function renderExportPreview() {
+        syncExportScaleUI();
+        const finalCanvas = generateExportCanvas(1);
+        previewCanvas.width = finalCanvas.width; previewCanvas.height = finalCanvas.height;
+        prevCtx.clearRect(0,0, previewCanvas.width, previewCanvas.height);
+        prevCtx.drawImage(finalCanvas, 0, 0);
+    }
+
+    document.getElementById('btn-exec-export').onclick = () => {
+        syncExportScaleUI();
+        try {
+            const finalCanvas = generateExportCanvas(getExportScale());
+            const px = finalCanvas.width * finalCanvas.height;
+            if (px > 50_000_000) {
+                alert(`EXPORT TOO LARGE (${finalCanvas.width}×${finalCanvas.height}). Reduce map size, margin, legend, or export scale.`);
+                return;
+            }
+            const filename = `${settings.mapName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.png`;
+            finalCanvas.toBlob((blob) => {
+                if (!blob) return alert("PNG EXPORT FAILED. Try a smaller export scale.");
+                downloadBlob(filename, blob);
+            }, 'image/png');
+        } catch (err) {
+            alert("PNG EXPORT FAILED. Try a smaller export scale.");
+        }
+    };
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+        try {
+            const payload = makeExportPayload();
+            const filename = `${settings.mapName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_data.json`;
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json;charset=utf-8' });
+            downloadBlob(filename, blob);
+        } catch (err) {
+            alert("JSON EXPORT FAILED.");
+        }
+    });
+
+    // --- Import Engine ---
+    let pendingImportData = null;
+    const importModal = document.getElementById('import-modal');
+    const importLevelSelection = document.getElementById('import-level-selection');
+
+    function getSelectedLevels() {
+        const unpacked = unpackImportObject(pendingImportData);
+        if (!unpacked.rawDungeonCandidate || !Array.isArray(unpacked.rawDungeonCandidate.levels)) return [unpacked.dungeon.levels[0]];
+        const checkboxes = importLevelSelection.querySelectorAll('input[type="checkbox"]');
+        const selected = [];
+        checkboxes.forEach(cb => {
+            if (cb.checked) selected.push(unpacked.rawDungeonCandidate.levels[cb.value]);
+        });
+        return selected;
+    }
+
+    document.getElementById('file-import').addEventListener('change', (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        if (file.size > 25 * 1024 * 1024) { alert("FILE TOO LARGE. Please import a JSON under 25MB."); e.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                pendingImportData = JSON.parse(evt.target.result);
+                
+                importLevelSelection.innerHTML = '';
+                const unpacked = unpackImportObject(pendingImportData);
+                // If the raw import contains multiple levels, offer selection; otherwise hide selection list.
+                const rawLevels = unpacked.rawDungeonCandidate && Array.isArray(unpacked.rawDungeonCandidate.levels) ? unpacked.rawDungeonCandidate.levels : null;
+                if (rawLevels && rawLevels.length > 0) {
+                    importLevelSelection.classList.remove('hidden');
+                    const title = document.createElement('div');
+                    title.className = 'text-xs font-bold text-accent mb-1';
+                    title.innerText = 'SELECT LEVELS TO IMPORT:';
+                    importLevelSelection.appendChild(title);
+                    
+                    rawLevels.forEach((lvl, idx) => {
+                        const lbl = document.createElement('label');
+                        lbl.className = 'flex items-center gap-2 text-sm text-muted cursor-pointer hover:text-white transition-colors';
+                        lbl.innerHTML = `<input type="checkbox" value="${idx}" checked> ${safeString(lvl?.name, `${ordinal(idx + 1)} Level`)}`;
+                        importLevelSelection.appendChild(lbl);
+                    });
+                } else {
+                    importLevelSelection.classList.add('hidden');
+                }
+
+                importModal.classList.remove('hidden');
+            } catch(err) { alert("IMPORT FAILED. Invalid or corrupted JSON file."); }
+        };
+        reader.readAsText(file); e.target.value = ''; 
+    });
+
+    document.getElementById('btn-import-cancel').onclick = () => {
+        pendingImportData = null; importModal.classList.add('hidden');
+    };
+
+    document.getElementById('btn-import-replace').onclick = () => {
+        if(pendingImportData) {
+            let incomingLevels = getSelectedLevels();
+            if(incomingLevels.length === 0) return alert("Select at least one level to import.");
+
+            const unpacked = unpackImportObject(pendingImportData);
+            const importedDungeon = unpacked.dungeon;
+            if (incomingLevels.length > 0) {
+                importedDungeon.levels = JSON.parse(JSON.stringify(incomingLevels));
+            }
+            dungeon = normalizeDungeon(importedDungeon);
+            if (unpacked.settings) {
+                settings = normalizeSettings(unpacked.settings);
+                document.body.className = `theme-${settings.uiTheme}`;
+                currentTheme = THEMES[settings.theme];
+                updateStreamPattern();
+            }
+            
+            selectedElement = null; editingTextEl = null; dragLinkedEls = []; currentPoly = [];
+            pushHistory(); renderStackUI(); render();
+            importModal.classList.add('hidden'); pendingImportData = null;
+        }
+    };
+
+    document.getElementById('btn-import-new-level').onclick = () => {
+        if(pendingImportData) {
+            let incomingLevels = getSelectedLevels();
+            if(incomingLevels.length === 0) return alert("Select at least one level to import.");
+            
+            incomingLevels.forEach((lvl, idx) => {
+                const normalized = normalizeDungeon({ levels: [lvl] }).levels[0];
+                const newLvl = JSON.parse(JSON.stringify(normalized));
+                newLvl.id = genId();
+                dungeon.levels.push(newLvl);
+                dungeon.activeLevelId = newLvl.id;
+                dungeon.activeLayerId = newLvl.layers[0]?.id ?? dungeon.activeLayerId;
+            });
+            dungeon = normalizeDungeon(dungeon);
+            
+            selectedElement = null; editingTextEl = null; dragLinkedEls = []; currentPoly = [];
+            pushHistory(); renderStackUI(); render();
+            importModal.classList.add('hidden'); pendingImportData = null;
+        }
+    };
+
+    document.getElementById('btn-import-merge').onclick = () => {
+        if(pendingImportData) {
+            let incomingLevels = getSelectedLevels();
+            if(incomingLevels.length === 0) return alert("Select at least one level to import.");
+
+            const actLvl = getActiveLevel();
+            if(actLvl) {
+                // Merge elements into the current level’s typed layers.
+                let incomingLayers = incomingLevels.flatMap(l => l.layers ? l.layers : (l.elements ? [l] : []));
+                incomingLayers.forEach((lyr) => {
+                    const normalizedLayer = normalizeDungeon({
+                        levels: [{ id: genId(), name: 'Tmp', layers: [lyr] }],
+                        activeLevelId: null,
+                        activeLayerId: null
+                    }).levels[0].layers[0];
+                    (normalizedLayer.elements || []).forEach(el => {
+                        const target = getLayerForElementTypeOnLevel(actLvl, el.type);
+                        target?.elements.push(JSON.parse(JSON.stringify(el)));
+                    });
+                });
+                dungeon = normalizeDungeon(dungeon);
+                
+                selectedElement = null; editingTextEl = null; dragLinkedEls = []; currentPoly = [];
+                pushHistory(); renderStackUI(); render();
+            }
+            importModal.classList.add('hidden'); pendingImportData = null;
+        }
+    };
+
+    // Boot
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    updateStreamPattern(); initCamera(); renderStackUI(); selectTool('move');
+</script>
+</body>
+</html>

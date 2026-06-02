@@ -1,0 +1,304 @@
+# Dungeon Mapper 1E — JSON Export/Import Format
+
+This document describes the **JSON file formats** accepted by the app and the **exact payload** produced by **Save JSON**.
+
+The implementation lives in `Dungeon_Mapper_1e_v1.7.5.html` in the “JSON robustness helpers (import/export/migrations)” and “Import Engine” sections.
+
+## Export payload (current)
+
+When you click **Save JSON**, the app downloads a file named like:
+
+- `<map_name_sanitized>_data.json`
+
+The exported JSON object is:
+
+```json
+{
+  "app": "Dungeon_Mapper_1e",
+  "version": 2,
+  "exportedAt": "2026-03-18T12:34:56.789Z",
+  "dungeon": { /* Dungeon object (see below) */ },
+  "settings": { /* Settings object (see below) */ }
+}
+```
+
+- **`app`**: constant application identifier (`Dungeon_Mapper_1e`)
+- **`version`**: data format version (currently `2`)
+- **`exportedAt`**: ISO timestamp (informational only)
+- **`dungeon`**: the full map data (levels/layers/elements)
+- **`settings`**: current map + UI settings
+
+## Import: accepted top-level shapes
+
+On import, the app accepts **multiple shapes** for compatibility:
+
+### 1) Current wrapper object (recommended)
+
+```json
+{ "app": "Dungeon_Mapper_1e", "version": 2, "dungeon": { ... }, "settings": { ... } }
+```
+
+### 2) Dungeon-only object
+
+```json
+{ "levels": [ ... ], "activeLevelId": 123, "activeLayerId": 456 }
+```
+
+### 3) Legacy dungeon shape (single-level era)
+
+```json
+{ "layers": [ ... ], "activeLayerId": 456 }
+```
+
+If `levels` is missing but `layers` is present, the app wraps it into a single generated level.
+
+### 4) “Array of levels” (informal export)
+
+```json
+[
+  { "id": 1, "name": "Level 1", "layers": [ ... ] },
+  { "id": 2, "name": "Level 2", "layers": [ ... ] }
+]
+```
+
+If you import an array, it is treated as `{ "levels": <that array> }`.
+
+## Import options (what the buttons do)
+
+After selecting a JSON file, the app opens an import modal. If the imported data *contains multiple levels*, you can choose which levels to include.
+
+### Wipe & replace map
+
+- Replaces the entire in-memory dungeon with the imported dungeon.
+- If you selected a subset of levels, the imported dungeon’s `levels` is replaced with your selection.
+- If the import wrapper included `settings`, settings are applied too (theme/UI theme/font/map size/name).
+
+### Add as new level(s)
+
+- Each selected incoming level becomes a **new level appended** to the current dungeon.
+- New level and layer IDs are regenerated to avoid collisions.
+- Names are suffixed with ` (Import)`.
+
+### Merge into current level
+
+- Takes the selected incoming levels and extracts their `layers` (or treats legacy shapes as layers).
+- Each incoming layer is normalized then appended as a new layer on the **current active level**.
+- New layer IDs are regenerated; names are suffixed with ` (Import)`.
+
+## Dungeon object (normalized)
+
+The app normalizes incoming data for safety and backward compatibility. The normalized dungeon shape is:
+
+```json
+{
+  "levels": [
+    {
+      "id": 1710000000000,
+      "name": "Level 1",
+      "layers": [
+        {
+          "id": 1710000000001,
+          "name": "Layer 1",
+          "visible": true,
+          "elements": [ /* Element objects */ ]
+        }
+      ]
+    }
+  ],
+  "activeLevelId": 1710000000000,
+  "activeLayerId": 1710000000001
+}
+```
+
+### Notes on normalization
+
+- Missing/invalid `levels` becomes an empty array, then the app creates a default level/layer if needed.
+- If `activeLevelId` doesn’t match any level, it is set to the first level.
+- If `activeLayerId` doesn’t match any layer on the active level, it is set to that level’s first layer.
+- `id` fields are expected to be numeric; invalid/missing IDs are replaced with generated numeric IDs.
+- `visible` defaults to `true`.
+- Layer `elements` defaults to an empty array.
+
+## Settings object (exported)
+
+The exported `settings` object currently includes:
+
+```json
+{
+  "mapName": "Dungeon Level 1",
+  "theme": "bw",
+  "mapWidthFt": 425,
+  "mapHeightFt": 550,
+  "font": "'Courier Prime', monospace",
+  "uiTheme": "standard"
+}
+```
+
+### Settings normalization rules (import)
+
+- `mapName`, `theme`, `uiTheme`, `font` are treated as strings; empty/invalid values fall back to app defaults.
+- `mapWidthFt` and `mapHeightFt` are clamped to \(10 \ldots 50{,}000\).
+- Unknown `theme` values fall back to the default theme.
+
+## Elements (per-layer) and their fields
+
+Each layer’s `elements` is an array of objects. Every element has:
+
+- **`type`**: string discriminator (see list below)
+
+Depending on `type`, additional fields exist.
+
+### Coordinate system & snapping
+
+- The app stores element coordinates in **world-space pixels** (not feet).
+- Most input is snapped to the **sub-grid**; imported JSON can contain any numeric values, but the UI will behave best with snapped data.
+
+### Element types
+
+#### Rectangular fills
+
+##### `rect` (room/corridor rectangle)
+
+```json
+{ "type": "rect", "x": 100, "y": 200, "w": 160, "h": 120 }
+```
+
+##### `stairs_up` / `stairs_down`
+
+```json
+{ "type": "stairs_up", "x": 100, "y": 200, "w": 80, "h": 40, "linkId": "abc123..." }
+```
+
+- `linkId` is used to keep paired stairs synced across adjacent levels.
+
+#### Point/cell symbols
+
+##### `door`
+
+```json
+{ "type": "door", "x": 150, "y": 250, "dir": "h" }
+```
+
+- `dir` is `"h"` (horizontal) or `"v"` (vertical).
+
+##### `secret_door` / `concealed_door`
+
+```json
+{ "type": "secret_door", "x": 150, "y": 250 }
+{ "type": "concealed_door", "x": 150, "y": 250 }
+```
+
+##### `trap_door` / `secret_trap`
+
+```json
+{ "type": "trap_door", "x": 150, "y": 250 }
+{ "type": "secret_trap", "x": 150, "y": 250 }
+```
+
+#### Text labels
+
+##### `text`
+
+```json
+{ "type": "text", "x": 200, "y": 180, "text": "12", "style": "number" }
+```
+
+- `style` values used by the UI: `label`, `title`, `room`, `number`, `note`
+
+#### Vector/path elements (point arrays)
+
+Vector elements use:
+
+- **`points`**: array of `{ "x": number, "y": number }`
+
+##### `poly` (irregular cavern room)
+
+```json
+{
+  "type": "poly",
+  "points": [{ "x": 100, "y": 100 }, { "x": 200, "y": 120 }, { "x": 160, "y": 220 }]
+}
+```
+
+##### `water_body`
+
+```json
+{
+  "type": "water_body",
+  "points": [{ "x": 100, "y": 100 }, { "x": 200, "y": 120 }, { "x": 160, "y": 220 }]
+}
+```
+
+##### `corridor`
+
+```json
+{
+  "type": "corridor",
+  "points": [{ "x": 100, "y": 100 }, { "x": 200, "y": 100 }, { "x": 200, "y": 200 }],
+  "w": 50,
+  "wDiag": 40
+}
+```
+
+- `w`: straight segment width (pixels)
+- `wDiag`: diagonal segment width (pixels)
+
+##### `stream`
+
+```json
+{
+  "type": "stream",
+  "points": [{ "x": 100, "y": 100 }, { "x": 200, "y": 140 }],
+  "w": 20
+}
+```
+
+- `w`: stroke width (pixels)
+
+## Practical examples
+
+### Minimal valid dungeon-only import (no wrapper)
+
+```json
+{
+  "levels": [
+    {
+      "name": "Level 1",
+      "layers": [
+        {
+          "name": "Layer 1",
+          "visible": true,
+          "elements": [
+            { "type": "rect", "x": 100, "y": 100, "w": 200, "h": 150 },
+            { "type": "door", "x": 200, "y": 100, "dir": "h" },
+            { "type": "text", "x": 200, "y": 175, "text": "1", "style": "number" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### Legacy import (layers only)
+
+```json
+{
+  "layers": [
+    {
+      "id": 1,
+      "name": "Layer 1",
+      "visible": true,
+      "elements": [{ "type": "rect", "x": 50, "y": 50, "w": 100, "h": 80 }]
+    }
+  ],
+  "activeLayerId": 1
+}
+```
+
+## Limits & error handling
+
+- The file picker only accepts `.json`.
+- Import rejects files larger than **25 MB**.
+- Invalid/corrupt JSON shows an “IMPORT FAILED” alert and does not change the current map.
+
