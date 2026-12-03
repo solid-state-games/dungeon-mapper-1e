@@ -21,7 +21,7 @@
         <i class="fa-solid fa-dungeon text-accent text-xl"></i>
         <div class="flex flex-col leading-none">
             <span class="font-bold font-serif tracking-widest text-sm" style="color: var(--ui-text)">DUNGEON MAPPER 1E</span>
-            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.7.5</span>
+            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.7.6</span>
         </div>
     </div>
 
@@ -77,16 +77,10 @@
     <div id="corridor-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
         <i class="fas fa-pencil-alt text-muted pl-2"></i>
         <label class="text-xs text-muted ml-2">STR (ft):</label>
-        <input type="number" id="corr-width" value="10" step="5" min="5" class="w-14 text-sm text-center">
+        <input type="number" id="corr-width" value="10" step="0.5" min="5" class="w-14 text-sm text-center">
         <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
         <label class="text-xs text-muted">DIAG (ft):</label>
-        <input type="number" id="corr-diag-width" value="8" step="1" min="1" class="w-14 text-sm text-center">
-        <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
-        <label class="text-xs text-muted">DIAGONAL:</label>
-        <div id="corr-diag-toggle" class="w-8 h-4 rounded-full relative cursor-pointer transition-colors duration-300 mr-2" style="background: var(--ui-panel-border);">
-            <div id="corr-diag-knob" class="w-4 h-4 bg-white rounded-full absolute left-0 transition-transform duration-300"></div>
-        </div>
-        <input type="checkbox" id="corr-diag" class="hidden">
+        <input type="number" id="corr-diag-width" value="7.07" step="0.01" min="1" class="w-14 text-sm text-center">
     </div>
 
     <div id="stream-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
@@ -133,9 +127,9 @@
 
         <div id="move-prop-corridor" class="hidden items-center gap-2">
             <label class="text-xs text-muted">STR (ft):</label>
-            <input type="number" id="move-corr-width" value="10" step="1" min="1" class="w-16 text-sm text-center">
+            <input type="number" id="move-corr-width" value="10" step="0.01" min="1" class="w-16 text-sm text-center">
             <label class="text-xs text-muted">DIAG (ft):</label>
-            <input type="number" id="move-corr-diag-width" value="8" step="1" min="1" class="w-16 text-sm text-center">
+            <input type="number" id="move-corr-diag-width" value="8" step="0.01" min="1" class="w-16 text-sm text-center">
         </div>
 
         <div id="move-prop-line" class="hidden items-center gap-2">
@@ -532,6 +526,14 @@
         const key = getLayerKeyForElementType(type);
         return getLayerByKey(level, key);
     }
+    // Floors/water fill as one nonzero Path2D: opposite winding cancels on overlap. Force positive shoelace (y down, like canvas rect()).
+    function windPolyPositive(el) {
+        const p = el && el.points;
+        if (!Array.isArray(p) || p.length < 3) return;
+        let a = 0;
+        for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i].x * q.y - q.x * p[i].y; }
+        if (a < 0) p.reverse();
+    }
     function normalizeDungeon(inDungeon) {
         // Accept: {levels, activeLevelId, activeLayerId} or legacy {layers, activeLayerId}
         let d = inDungeon;
@@ -568,6 +570,7 @@
                         elements: Array.isArray(lyr.elements) ? lyr.elements : []
                     }));
                 ensureTypedLayers(outLvl);
+                outLvl.layers.forEach(l => l.elements.forEach(el => { if (el && (el.type === 'poly' || el.type === 'water_body')) windPolyPositive(el); }));
                 // Always enforce ordinal level names regardless of imported/custom names.
                 outLvl.name = `${ordinal(li + 1)} Level`;
                 return outLvl;
@@ -876,6 +879,8 @@
     document.getElementById('btn-help').onclick = () => helpModal.classList.remove('hidden');
     document.getElementById('btn-close-help').onclick = () => helpModal.classList.add('hidden');
 
+    // Width fields: decimals allowed (7.07), bad input falls back.
+    function parseFt(v, fallback) { const n = parseFloat(v); return n > 0 ? n : fallback; }
     function snap(value) { return Math.round(value / SUB_GRID) * SUB_GRID; }
     function screenToWorld(clientX, clientY) {
         return { x: snap((clientX - panX) / scale), y: snap((clientY - panY) / scale), rawX: (clientX - panX) / scale, rawY: (clientY - panY) / scale };
@@ -941,21 +946,47 @@
         let snappedAngle = Math.round(angle / snapAngleIncrement) * snapAngleIncrement;
         let cosA = Math.cos(snappedAngle); let sinA = Math.sin(snappedAngle);
         let projectedDist = (dx * cosA) + (dy * sinA); 
+        // Diagonals: snap one axis step and mirror it, so |dx| == |dy| exactly (snapping x and y separately drifts off 45 deg).
+        if (Math.abs(cosA) > 0.1 && Math.abs(sinA) > 0.1) {
+            const step = snap(Math.abs(cosA * projectedDist));
+            return { x: startP.x + Math.sign(cosA) * step, y: startP.y + Math.sign(sinA) * step };
+        }
         return { x: snap(startP.x + cosA * projectedDist), y: snap(startP.y + sinA * projectedDist) };
     }
 
-    function addCorridorToPath(path, points, wStr, wDiag) {
-        if(points.length < 2) return;
-        for(let i=1; i<points.length-1; i++) { let p = points[i]; let maxW = Math.max(wStr, wDiag); path.rect(p.x - maxW/2, p.y - maxW/2, maxW, maxW); }
-        for(let i=0; i<points.length-1; i++) {
-            let p1 = points[i]; let p2 = points[i+1];
-            let dx = Math.abs(p2.x - p1.x); let dy = Math.abs(p2.y - p1.y);
-            let isDiag = (dx > 0 && dy > 0); let w = isDiag ? wDiag : wStr;
-            let angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-            let nx = Math.sin(angle) * (w/2); let ny = -Math.cos(angle) * (w/2);
-            path.moveTo(p1.x + nx, p1.y + ny); path.lineTo(p2.x + nx, p2.y + ny);
-            path.lineTo(p2.x - nx, p2.y - ny); path.lineTo(p1.x - nx, p1.y - ny);
+    // One mitred outline per corridor (clockwise, positive shoelace like rect()). Pure: no DOM.
+    function corridorOutline(points, wStr, wDiag) {
+        const P = [];
+        (points || []).forEach(p => { const q = P[P.length - 1]; if (!q || q.x !== p.x || q.y !== p.y) P.push(p); });
+        if (P.length < 2) return [];
+        const seg = [];
+        for (let i = 0; i < P.length - 1; i++) {
+            const dx = P[i + 1].x - P[i].x, dy = P[i + 1].y - P[i].y, len = Math.hypot(dx, dy);
+            const h = (dx !== 0 && dy !== 0 ? wDiag : wStr) / 2;
+            seg.push({ dx: dx / len, dy: dy / len, h });
         }
+        const MITRE = 3; // ponytail: mitre length cap in half-widths; sharper turns bevel
+        const side = sgn => {
+            const out = [], m = s => ({ x: -s.dy * s.h * sgn, y: s.dx * s.h * sgn });
+            const a = m(seg[0]); out.push({ x: P[0].x + a.x, y: P[0].y + a.y });
+            for (let i = 1; i < P.length - 1; i++) {
+                const s0 = seg[i - 1], s1 = seg[i], m0 = m(s0), m1 = m(s1), c = s0.dx * s1.dy - s0.dy * s1.dx;
+                const t = c === 0 ? 0 : ((m1.x - m0.x) * s1.dy - (m1.y - m0.y) * s1.dx) / c;
+                const mx = P[i].x + m0.x + t * s0.dx, my = P[i].y + m0.y + t * s0.dy;
+                if (c !== 0 && Math.hypot(mx - P[i].x, my - P[i].y) <= MITRE * Math.max(s0.h, s1.h)) out.push({ x: mx, y: my });
+                else { out.push({ x: P[i].x + m0.x, y: P[i].y + m0.y }); out.push({ x: P[i].x + m1.x, y: P[i].y + m1.y }); }
+            }
+            const z = m(seg[seg.length - 1]), e = P[P.length - 1]; out.push({ x: e.x + z.x, y: e.y + z.y });
+            return out;
+        };
+        const poly = side(1).concat(side(-1).reverse());
+        let a = 0; for (let i = 0; i < poly.length; i++) { const q = poly[(i + 1) % poly.length]; a += poly[i].x * q.y - q.x * poly[i].y; }
+        return a < 0 ? poly.reverse() : poly;
+    }
+    function addCorridorToPath(path, points, wStr, wDiag) {
+        const o = corridorOutline(points, wStr, wDiag);
+        if (o.length < 3) return;
+        path.moveTo(o[0].x, o[0].y); for (let i = 1; i < o.length; i++) path.lineTo(o[i].x, o[i].y); path.closePath();
     }
 
     function addWavyLineToPath(path, points) {
@@ -1116,19 +1147,11 @@
 
     const HOTKEYS = { 'p': 'pan', 'r': 'rect', 'y': 'poly', 'w': 'stream', 'b': 'water_body', 'u': 'stairs_up', 'd': 'stairs_down', 'o': 'door', 's': 'secret_door', 'c': 'concealed_door', 'x': 'trap_door', 't': 'text', 'v': 'move', 'e': 'eraser', 'l': 'corridor', 'k': 'contour' };
 
-    const corrDiagToggle = document.getElementById('corr-diag-toggle');
-    const corrDiagKnob = document.getElementById('corr-diag-knob');
-    const corrDiag = document.getElementById('corr-diag');
-    corrDiagToggle.onclick = () => {
-        corrDiag.checked = !corrDiag.checked;
-        if (corrDiag.checked) {
-            corrDiagToggle.classList.replace('bg-gray-600', 'bg-[var(--ui-accent)]');
-            corrDiagKnob.classList.replace('left-0', 'translate-x-4');
-        } else {
-            corrDiagToggle.classList.replace('bg-[var(--ui-accent)]', 'bg-gray-600');
-            corrDiagKnob.classList.replace('translate-x-4', 'left-0');
-        }
-    };
+    // DIAG default = STR / sqrt2: a diagonal's horizontal span then equals the straight width, so walls run through grid corners. Still editable.
+    document.getElementById('corr-width').addEventListener('input', e => {
+        const v = parseFloat(e.target.value);
+        if (v > 0) document.getElementById('corr-diag-width').value = (Math.round(v / Math.SQRT2 * 100) / 100);
+    });
 
     let spacebarActive = false; let preSpacebarTool = null;
     let isShiftDown = false; let isAltDown = false; let currentMousePos = {x:0, y:0, rawX:0, rawY:0};
@@ -1141,11 +1164,12 @@
     function isRoomShapeType(type) {
         return type === 'rect' || type === 'diamond' || type === 'oval' || type === 'ngon';
     }
-    function pxToFt(pxVal) {
+    function pxToFt(pxVal, dec = false) { // dec: 2 dp, corridor fields only
+        if (dec) return Math.max(1, Math.round((Math.abs(Number(pxVal) || 0) / CELL_SIZE) * 1000) / 100);
         return Math.max(1, Math.round((Math.abs(Number(pxVal) || 0) / CELL_SIZE) * 10));
     }
-    function ftToPx(ftVal, fallbackFt = 10) {
-        const ft = Math.max(1, parseInt(ftVal, 10) || fallbackFt);
+    function ftToPx(ftVal, fallbackFt = 10, dec = false) { // dec: decimals, corridor fields only
+        const ft = Math.max(1, dec ? parseFt(ftVal, fallbackFt) : (parseInt(ftVal, 10) || fallbackFt));
         return (ft / 10) * CELL_SIZE;
     }
     function syncMovePanelUI() {
@@ -1160,8 +1184,8 @@
         if (selectedElement.type === 'corridor') {
             movePropTitle.textContent = 'CORRIDOR';
             movePropCorridor?.classList.remove('hidden');
-            moveCorrWidth.value = String(pxToFt(selectedElement.w || CELL_SIZE));
-            moveCorrDiagWidth.value = String(pxToFt(selectedElement.wDiag || selectedElement.w || CELL_SIZE));
+            moveCorrWidth.value = String(pxToFt(selectedElement.w || CELL_SIZE, true));
+            moveCorrDiagWidth.value = String(pxToFt(selectedElement.wDiag || selectedElement.w || CELL_SIZE, true));
         } else if (selectedElement.type === 'stream' || selectedElement.type === 'contour') {
             movePropTitle.textContent = selectedElement.type === 'stream' ? 'STREAM' : 'CONTOUR';
             movePropLine?.classList.remove('hidden');
@@ -1177,12 +1201,14 @@
             movePropTitle.textContent = 'PROPERTIES';
         }
     }
-    function applyMovePanelChanges(pushToHistory = false) {
+    function applyMovePanelChanges(pushToHistory = false, src = null) {
         if (currentTool !== 'move' || !selectedElement) return;
         let changed = false;
         if (selectedElement.type === 'corridor') {
-            selectedElement.w = ftToPx(moveCorrWidth.value, 10);
-            selectedElement.wDiag = ftToPx(moveCorrDiagWidth.value, pxToFt(selectedElement.w || CELL_SIZE));
+            selectedElement.w = ftToPx(moveCorrWidth.value, 10, true);
+            // Editing STR moves DIAG to STR / sqrt2 (as the draw panel does); DIAG stays editable.
+            if (src === moveCorrWidth) moveCorrDiagWidth.value = String(Math.round(pxToFt(selectedElement.w, true) / Math.SQRT2 * 100) / 100);
+            selectedElement.wDiag = ftToPx(moveCorrDiagWidth.value, pxToFt(selectedElement.w || CELL_SIZE, true), true);
             changed = true;
         } else if (selectedElement.type === 'stream' || selectedElement.type === 'contour') {
             selectedElement.w = ftToPx(moveLineWidth.value, 2);
@@ -1197,8 +1223,7 @@
         }
         if (changed) {
             render();
-            if (pushToHistory) pushHistory();
-            syncMovePanelUI();
+            if (pushToHistory) { pushHistory(); syncMovePanelUI(); } // never rewrite fields mid-typing
         }
     }
     function convertSelectedRoomType(newType) {
@@ -1402,8 +1427,8 @@
             const targetLayer = lvl ? getLayerForElementTypeOnLevel(lvl, currentTool) : null;
             if (targetLayer) {
                 if (currentTool === 'corridor') {
-                    let wPx = ((parseInt(document.getElementById('corr-width').value) || 10) / 10) * CELL_SIZE;
-                    let wDiagPx = ((parseInt(document.getElementById('corr-diag-width').value) || 8) / 10) * CELL_SIZE;
+                    let wPx = (parseFt(document.getElementById('corr-width').value, 10) / 10) * CELL_SIZE;
+                    let wDiagPx = ((parseFt(document.getElementById('corr-diag-width').value, 7.07)) / 10) * CELL_SIZE;
                     targetLayer.elements.push({ type: 'corridor', points: [...currentPoly], w: wPx, wDiag: wDiagPx });
                     pushHistory();
                 } else if (currentTool === 'stream') {
@@ -1441,16 +1466,16 @@
     });
     textInput.addEventListener('input', () => { if(editingTextEl) { editingTextEl.text = textInput.value; render(); } });
     textStyle.addEventListener('change', () => { if(editingTextEl) { editingTextEl.style = textStyle.value; render(); } });
-    moveCorrWidth?.addEventListener('input', () => applyMovePanelChanges(false));
-    moveCorrDiagWidth?.addEventListener('input', () => applyMovePanelChanges(false));
-    moveLineWidth?.addEventListener('input', () => applyMovePanelChanges(false));
-    moveRoomWidthFt?.addEventListener('input', () => applyMovePanelChanges(false));
-    moveRoomHeightFt?.addEventListener('input', () => applyMovePanelChanges(false));
-    moveCorrWidth?.addEventListener('change', () => applyMovePanelChanges(true));
-    moveCorrDiagWidth?.addEventListener('change', () => applyMovePanelChanges(true));
-    moveLineWidth?.addEventListener('change', () => applyMovePanelChanges(true));
-    moveRoomWidthFt?.addEventListener('change', () => applyMovePanelChanges(true));
-    moveRoomHeightFt?.addEventListener('change', () => applyMovePanelChanges(true));
+    moveCorrWidth?.addEventListener('input', () => applyMovePanelChanges(false, moveCorrWidth));
+    moveCorrDiagWidth?.addEventListener('input', () => applyMovePanelChanges(false, moveCorrDiagWidth));
+    moveLineWidth?.addEventListener('input', () => applyMovePanelChanges(false, moveLineWidth));
+    moveRoomWidthFt?.addEventListener('input', () => applyMovePanelChanges(false, moveRoomWidthFt));
+    moveRoomHeightFt?.addEventListener('input', () => applyMovePanelChanges(false, moveRoomHeightFt));
+    moveCorrWidth?.addEventListener('change', () => applyMovePanelChanges(true, moveCorrWidth));
+    moveCorrDiagWidth?.addEventListener('change', () => applyMovePanelChanges(true, moveCorrDiagWidth));
+    moveLineWidth?.addEventListener('change', () => applyMovePanelChanges(true, moveLineWidth));
+    moveRoomWidthFt?.addEventListener('change', () => applyMovePanelChanges(true, moveRoomWidthFt));
+    moveRoomHeightFt?.addEventListener('change', () => applyMovePanelChanges(true, moveRoomHeightFt));
     moveRoomType?.addEventListener('change', () => convertSelectedRoomType(moveRoomType.value));
     document.getElementById('btn-undo').addEventListener('click', () => undo());
     document.getElementById('btn-redo').addEventListener('click', () => redo());
@@ -1642,14 +1667,13 @@
 
         // Corridor Preview
         if (currentTool === 'corridor' && currentPoly.length > 0 && !isExport) {
-            let widthFt = parseInt(document.getElementById('corr-width').value) || 10;
-            let widthDiagFt = parseInt(document.getElementById('corr-diag-width').value) || 8;
+            let widthFt = parseFt(document.getElementById('corr-width').value, 10);
+            let widthDiagFt = parseFt(document.getElementById('corr-diag-width').value, 7.07);
             let wPx = (widthFt / 10) * CELL_SIZE; let wDiagPx = (widthDiagFt / 10) * CELL_SIZE;
             
             let previewPoints = [...currentPoly];
             if (hoverPos) {
-                let allowDiag = document.getElementById('corr-diag').checked;
-                let proj = getProjectedPoint(currentPoly[currentPoly.length - 1], hoverPos, allowDiag);
+                let proj = getProjectedPoint(currentPoly[currentPoly.length - 1], hoverPos, true);
                 if (proj.x !== currentPoly[currentPoly.length-1].x || proj.y !== currentPoly[currentPoly.length-1].y) {
                     previewPoints.push(proj);
                 }
@@ -2163,8 +2187,7 @@
         if (currentTool === 'poly' || currentTool === 'stream' || currentTool === 'corridor' || currentTool === 'water_body' || currentTool === 'contour') {
             let nextPoint = {x: pos.x, y: pos.y};
             if (currentTool === 'corridor' && currentPoly.length > 0) {
-                let allowDiag = document.getElementById('corr-diag').checked;
-                nextPoint = getProjectedPoint(currentPoly[currentPoly.length - 1], pos, allowDiag);
+                nextPoint = getProjectedPoint(currentPoly[currentPoly.length - 1], pos, true);
             }
 
             if (currentPoly.length > 0 && !isShiftDown) {

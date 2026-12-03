@@ -1,10 +1,10 @@
 # Dungeon Mapper 1E — App Guide
 
-This project is a single-file browser app (`Dungeon_Mapper_1e_v1.7.5.html`) for drawing old-school dungeon maps on a snapped grid (10 ft major grid, 5 ft sub-grid).
+This project is a single-file browser app (`index.html`) for drawing old-school dungeon maps on a snapped grid (10 ft major grid, 5 ft sub-grid).
 
 ## Quick start
 
-- Open `Dungeon_Mapper_1e_v1.7.5.html` in a modern browser.
+- Open `index.html` in a modern browser.
 - Draw on the canvas.
 - Your map and settings auto-save locally in the browser (see [Autosave & storage](#autosave--storage)).
 
@@ -59,7 +59,7 @@ This project is a single-file browser app (`Dungeon_Mapper_1e_v1.7.5.html`) for 
 - **Corridor Path** (`L`):
   - Click to place points; click near the start point to finish, or use the **Finish Corridor** button.
   - Has **STRAIGHT width** and **DIAGONAL width** settings.
-  - Optional **Diagonal** toggle constrains corridor segments.
+  - Corridor segments always snap to 8 directions (45 degrees); there is no diagonal switch. DIAG width defaults to STR / sqrt 2 (7.07 ft for 10 ft) and is editable.
 - **Cavern (Polygon)** (`Y`): click points to create an irregular room; finish as above.
 - **Stream (Path)** (`W`):
   - Click points to define a wavy path; width set in feet.
@@ -127,3 +127,8 @@ The app keeps an undo/redo history and also persists state to browser storage:
 
 If you clear your site data / localStorage, the autosaved map will be removed.
 
+
+## Changelog
+
+- v1.7.6: polygon and water-body points are wound clockwise on load and on every history push, so an anticlockwise poly no longer cancels overlapping floor into solid rock.
+- v1.7.6: corridors always snap to 8 directions (diagonal switch removed) and draw as one mitred outline so walls meet at bends; DIAG width defaults to STR / sqrt 2.

@@ -2,7 +2,7 @@
 
 This document describes the **JSON file formats** accepted by the app and the **exact payload** produced by **Save JSON**.
 
-The implementation lives in `Dungeon_Mapper_1e_v1.7.5.html` in the “JSON robustness helpers (import/export/migrations)” and “Import Engine” sections.
+The implementation lives in `index.html` in the “JSON robustness helpers (import/export/migrations)” and “Import Engine” sections.
 
 ## Export payload (current)
 
