@@ -1,0 +1,6362 @@
+{
+ "I": {
+  "title": "Periodic check",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "continue straight",
+    "again": {
+     "table": "I",
+     "ft": 60
+    }
+   },
+   {
+    "lo": 3,
+    "hi": 5,
+    "result": "door",
+    "goto": [
+     "II"
+    ]
+   },
+   {
+    "lo": 6,
+    "hi": 10,
+    "result": "side passage",
+    "goto": [
+     "III"
+    ],
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 11,
+    "hi": 13,
+    "result": "passage turns",
+    "goto": [
+     "IV"
+    ],
+    "width_table": "III.A",
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 14,
+    "hi": 16,
+    "result": "chamber",
+    "goto": [
+     "V"
+    ],
+    "again": {
+     "table": "I",
+     "ft": 30,
+     "after": "leaving the chamber"
+    }
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "stairs",
+    "goto": [
+     "VI"
+    ]
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "dead end",
+    "goto": [
+     "V.D"
+    ],
+    "note": "walls left, right and ahead may be checked for secret doors (V.D footnote)",
+    "secret_door_walls": [
+     "left",
+     "right",
+     "ahead"
+    ]
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "trick/trap, passage continues",
+    "goto": [
+     "VII"
+    ],
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "wandering monster",
+    "goto": [
+     "ext:appendix_c_dungeon_encounter_matrix"
+    ],
+    "again": {
+     "table": "I",
+     "immediate": true
+    },
+    "note": "check I again at once to see what lies ahead, so the direction of the monster's approach is known"
+   }
+  ],
+  "note": "Main driver. Passages are checked at the intervals shown."
+ },
+ "II": {
+  "title": "Doors: location",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 6,
+    "result": "left",
+    "side": "left"
+   },
+   {
+    "lo": 7,
+    "hi": 12,
+    "result": "right",
+    "side": "right"
+   },
+   {
+    "lo": 13,
+    "hi": 20,
+    "result": "ahead",
+    "side": "ahead"
+   }
+  ],
+  "note": "Check again at once on I unless the door is straight ahead; if I shows no door, ignore that result and check 30 ft past the door. Always check passage width on III.A.",
+  "footnotes": {
+   "*": {
+    "note": "after a door, roll I at once unless straight ahead; if no door results, ignore and check I again 30 ft past the door; a room or chamber beyond goes to V",
+    "rule": {
+     "table": "I",
+     "immediate": true,
+     "unless": "door straight ahead",
+     "if_no_door": {
+      "ignore": true,
+      "again": {
+       "table": "I",
+       "ft": 30,
+       "after": "past the door"
+      }
+     }
+    }
+   }
+  }
+ },
+ "II.beyond": {
+  "title": "Doors: space beyond",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 4,
+    "result": "parallel passage (10x10 room if door straight ahead)",
+    "foot": "**",
+    "passage": "parallel",
+    "ahead_result": "10x10 room",
+    "ahead_room": {
+     "w": 10,
+     "h": 10
+    },
+    "extends_ft": 30
+   },
+   {
+    "lo": 5,
+    "hi": 8,
+    "result": "passage straight ahead",
+    "passage": "straight"
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "passage 45 degrees ahead, else behind",
+    "foot": "***",
+    "angle": 45,
+    "prefer": "ahead",
+    "alt": "behind"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "passage 45 degrees behind, else ahead",
+    "foot": "***",
+    "angle": 45,
+    "prefer": "behind",
+    "alt": "ahead"
+   },
+   {
+    "lo": 11,
+    "hi": 18,
+    "result": "room",
+    "goto": [
+     "V"
+    ],
+    "column": "room"
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "chamber",
+    "goto": [
+     "V"
+    ],
+    "column": "chamber"
+   }
+  ],
+  "width_table": "III.A",
+  "footnotes": {
+   "**": {
+    "note": "parallel passage extends 30 ft each way",
+    "rule": {
+     "extends_ft": 30,
+     "both_directions": true
+    }
+   },
+   "***": {
+    "note": "direction suits the map; prefer the one before the slash",
+    "rule": {
+     "prefer": "first"
+    }
+   }
+  }
+ },
+ "III": {
+  "title": "Side passages",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "left 90 degrees",
+    "turn": {
+     "side": "left",
+     "deg": 90,
+     "curve": false
+    }
+   },
+   {
+    "lo": 3,
+    "hi": 4,
+    "result": "right 90 degrees",
+    "turn": {
+     "side": "right",
+     "deg": 90,
+     "curve": false
+    }
+   },
+   {
+    "lo": 5,
+    "hi": 5,
+    "result": "left 45 degrees ahead",
+    "turn": {
+     "side": "left",
+     "deg": 45,
+     "curve": false
+    }
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "right 45 degrees ahead",
+    "turn": {
+     "side": "right",
+     "deg": 45,
+     "curve": false
+    }
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "left 45 degrees behind (left 135 degrees)",
+    "turn": {
+     "side": "left",
+     "deg": 135,
+     "curve": false
+    }
+   },
+   {
+    "lo": 8,
+    "hi": 8,
+    "result": "right 45 degrees behind (right 135 degrees)",
+    "turn": {
+     "side": "right",
+     "deg": 135,
+     "curve": false
+    }
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "left curve 45 degrees ahead",
+    "turn": {
+     "side": "left",
+     "deg": 45,
+     "curve": true
+    }
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "right curve 45 degrees ahead",
+    "turn": {
+     "side": "right",
+     "deg": 45,
+     "curve": true
+    }
+   },
+   {
+    "lo": 11,
+    "hi": 13,
+    "result": "T intersection",
+    "shape": "T"
+   },
+   {
+    "lo": 14,
+    "hi": 15,
+    "result": "Y intersection",
+    "shape": "Y"
+   },
+   {
+    "lo": 16,
+    "hi": 19,
+    "result": "four-way intersection",
+    "shape": "four-way"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "X intersection",
+    "shape": "X",
+    "foot": "*",
+    "note": "a horizontal or vertical present passage forms a fifth passage into the X"
+   }
+  ],
+  "width_table": "III.A",
+  "footnotes": {
+   "*": {
+    "note": "X: if the present passage runs horizontally or vertically it forms a fifth passage into the X",
+    "rule": {
+     "fifth_passage": true
+    }
+   }
+  }
+ },
+ "III.A": {
+  "title": "Passage width",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 12,
+    "result": "10'",
+    "ft": 10
+   },
+   {
+    "lo": 13,
+    "hi": 16,
+    "result": "20'",
+    "ft": 20
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "30'",
+    "ft": 30
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "5'",
+    "ft": 5
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "special passage",
+    "goto": [
+     "III.B"
+    ]
+   }
+  ]
+ },
+ "III.B": {
+  "title": "Special passage",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 4,
+    "result": "40' wide, columns down centre",
+    "width_ft": 40,
+    "feature": "columns centre"
+   },
+   {
+    "lo": 5,
+    "hi": 7,
+    "result": "40' wide, double row of columns",
+    "width_ft": 40,
+    "feature": "columns double"
+   },
+   {
+    "lo": 8,
+    "hi": 10,
+    "result": "50' wide, double row of columns",
+    "width_ft": 50,
+    "feature": "columns double"
+   },
+   {
+    "lo": 11,
+    "hi": 12,
+    "result": "50' wide, columns with upper galleries 20' above",
+    "width_ft": 50,
+    "feature": "galleries",
+    "foot": "*",
+    "gallery_height_ft": 20,
+    "gallery_width_ft": 10,
+    "column_offset_ft": 10
+   },
+   {
+    "lo": 13,
+    "hi": 15,
+    "result": "10' stream",
+    "width_ft": 10,
+    "feature": "stream",
+    "foot": "**"
+   },
+   {
+    "lo": 16,
+    "hi": 17,
+    "result": "20' river",
+    "width_ft": 20,
+    "feature": "river",
+    "foot": "***"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "40' river",
+    "width_ft": 40,
+    "feature": "river",
+    "foot": "***"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "60' river",
+    "width_ft": 60,
+    "feature": "river",
+    "foot": "***"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "20' chasm",
+    "width_ft": 20,
+    "feature": "chasm",
+    "foot": "****"
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "gallery stairs at the end of the passage (1-15) or at the beginning (16-20); if the end stairs apply and a stairway is also indicated, it replaces them on 1-10 and supplements on 11-20",
+    "subrolls": [
+     {
+      "name": "stairs_position",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 15,
+        "result": "end of passage"
+       },
+       {
+        "lo": 16,
+        "hi": 20,
+        "result": "beginning of passage"
+       }
+      ]
+     },
+     {
+      "name": "stairs_vs_indicated_stairway",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 10,
+        "result": "replaces end stairs"
+       },
+       {
+        "lo": 11,
+        "hi": 20,
+        "result": "supplements end stairs"
+       }
+      ],
+      "applies": "stairs at end and a stairway indicated in or beside the passage"
+     }
+    ]
+   },
+   "**": {
+    "note": "stream bisects the passage",
+    "subrolls": [
+     {
+      "name": "crossing",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 15,
+        "result": "bridged"
+       },
+       {
+        "lo": 16,
+        "hi": 20,
+        "result": "obstacle"
+       }
+      ]
+     }
+    ]
+   },
+   "***": {
+    "note": "river bisects the passage; if a boat, 50% on either bank",
+    "subrolls": [
+     {
+      "name": "crossing",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 10,
+        "result": "bridged"
+       },
+       {
+        "lo": 11,
+        "hi": 15,
+        "result": "boat",
+        "bank_pct": 50
+       },
+       {
+        "lo": 16,
+        "hi": 20,
+        "result": "obstacle"
+       }
+      ]
+     }
+    ]
+   },
+   "****": {
+    "note": "chasm bisects the passage, 150-200 ft deep (a jumping place is 5-10 ft wide)",
+    "depth_ft": [
+     150,
+     200
+    ],
+    "subrolls": [
+     {
+      "name": "crossing",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 10,
+        "result": "bridged"
+       },
+       {
+        "lo": 11,
+        "hi": 15,
+        "result": "jumping place",
+        "width_ft": [
+         5,
+         10
+        ]
+       },
+       {
+        "lo": 16,
+        "hi": 20,
+        "result": "obstacle"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "IV": {
+  "title": "Turns",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 8,
+    "result": "left 90 degrees",
+    "turn": {
+     "side": "left",
+     "deg": 90,
+     "curve": false
+    }
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "left 45 degrees ahead",
+    "turn": {
+     "side": "left",
+     "deg": 45,
+     "curve": false
+    }
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "left 45 degrees behind (left 135 degrees)",
+    "turn": {
+     "side": "left",
+     "deg": 135,
+     "curve": false
+    }
+   },
+   {
+    "lo": 11,
+    "hi": 18,
+    "result": "right 90 degrees",
+    "turn": {
+     "side": "right",
+     "deg": 90,
+     "curve": false
+    }
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "right 45 degrees ahead",
+    "turn": {
+     "side": "right",
+     "deg": 45,
+     "curve": false
+    }
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "right 45 degrees behind (right 135 degrees)",
+    "turn": {
+     "side": "right",
+     "deg": 135,
+     "curve": false
+    }
+   }
+  ],
+  "width_table": "III.A"
+ },
+ "V": {
+  "title": "Chambers and rooms: shape and size",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "chamber 20x20 / room 10x10",
+    "chamber": {
+     "shape": "square",
+     "w": 20,
+     "h": 20,
+     "sqft": 400
+    },
+    "room": {
+     "shape": "square",
+     "w": 10,
+     "h": 10,
+     "sqft": 100
+    }
+   },
+   {
+    "lo": 3,
+    "hi": 4,
+    "result": "chamber 20x20 / room 20x20",
+    "chamber": {
+     "shape": "square",
+     "w": 20,
+     "h": 20,
+     "sqft": 400
+    },
+    "room": {
+     "shape": "square",
+     "w": 20,
+     "h": 20,
+     "sqft": 400
+    }
+   },
+   {
+    "lo": 5,
+    "hi": 6,
+    "result": "chamber 30x30 / room 30x30",
+    "chamber": {
+     "shape": "square",
+     "w": 30,
+     "h": 30,
+     "sqft": 900
+    },
+    "room": {
+     "shape": "square",
+     "w": 30,
+     "h": 30,
+     "sqft": 900
+    }
+   },
+   {
+    "lo": 7,
+    "hi": 8,
+    "result": "chamber 40x40 / room 40x40",
+    "chamber": {
+     "shape": "square",
+     "w": 40,
+     "h": 40,
+     "sqft": 1600
+    },
+    "room": {
+     "shape": "square",
+     "w": 40,
+     "h": 40,
+     "sqft": 1600
+    }
+   },
+   {
+    "lo": 9,
+    "hi": 10,
+    "result": "chamber 20x30 / room 10x20",
+    "chamber": {
+     "shape": "rectangular",
+     "w": 20,
+     "h": 30,
+     "sqft": 600
+    },
+    "room": {
+     "shape": "rectangular",
+     "w": 10,
+     "h": 20,
+     "sqft": 200
+    }
+   },
+   {
+    "lo": 11,
+    "hi": 13,
+    "result": "chamber 20x30 / room 20x30",
+    "chamber": {
+     "shape": "rectangular",
+     "w": 20,
+     "h": 30,
+     "sqft": 600
+    },
+    "room": {
+     "shape": "rectangular",
+     "w": 20,
+     "h": 30,
+     "sqft": 600
+    }
+   },
+   {
+    "lo": 14,
+    "hi": 15,
+    "result": "chamber 30x50 / room 20x40",
+    "chamber": {
+     "shape": "rectangular",
+     "w": 30,
+     "h": 50,
+     "sqft": 1500
+    },
+    "room": {
+     "shape": "rectangular",
+     "w": 20,
+     "h": 40,
+     "sqft": 800
+    }
+   },
+   {
+    "lo": 16,
+    "hi": 17,
+    "result": "chamber 40x60 / room 30x40",
+    "chamber": {
+     "shape": "rectangular",
+     "w": 40,
+     "h": 60,
+     "sqft": 2400
+    },
+    "room": {
+     "shape": "rectangular",
+     "w": 30,
+     "h": 40,
+     "sqft": 1200
+    }
+   },
+   {
+    "lo": 18,
+    "hi": 20,
+    "result": "unusual shape and size",
+    "goto": [
+     "V.A",
+     "V.B"
+    ],
+    "note": "roll shape on V.A and size on V.B separately"
+   }
+  ],
+  "note": "Roll shape, size and exits; then contents, treasure and container if applicable. A door leads to a room or chamber per II.beyond (11-18 room, 19-20 chamber)."
+ },
+ "V.A": {
+  "title": "Unusual shape",
+  "die": "d20",
+  "page": 170,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "circular",
+    "foot": "*",
+    "shape": "circle"
+   },
+   {
+    "lo": 6,
+    "hi": 8,
+    "result": "triangular",
+    "shape": "triangle"
+   },
+   {
+    "lo": 9,
+    "hi": 11,
+    "result": "trapezoidal",
+    "shape": "trapezoid"
+   },
+   {
+    "lo": 12,
+    "hi": 13,
+    "result": "odd-shaped",
+    "foot": "**",
+    "shape": "odd"
+   },
+   {
+    "lo": 14,
+    "hi": 15,
+    "result": "oval",
+    "shape": "oval"
+   },
+   {
+    "lo": 16,
+    "hi": 17,
+    "result": "hexagonal",
+    "shape": "hexagon"
+   },
+   {
+    "lo": 18,
+    "hi": 19,
+    "result": "octagonal",
+    "shape": "octagon"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "cave",
+    "shape": "cave",
+    "goto": [
+     "VIII"
+    ]
+   }
+  ],
+  "note": "Roll size separately on V.B.",
+  "footnotes": {
+   "*": {
+    "note": "circular: pool 1-5, well 6-7, shaft 8-10, normal 11-20",
+    "subrolls": [
+     {
+      "name": "circular_feature",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 5,
+        "result": "pool",
+        "goto": [
+         "VIII.A",
+         "VIII.C"
+        ],
+        "note": "VIII.C if the pool is magical"
+       },
+       {
+        "lo": 6,
+        "hi": 7,
+        "result": "well"
+       },
+       {
+        "lo": 8,
+        "hi": 10,
+        "result": "shaft"
+       },
+       {
+        "lo": 11,
+        "hi": 20,
+        "result": "normal"
+       }
+      ]
+     }
+    ]
+   },
+   "**": {
+    "note": "odd-shaped: draw what you want or what fits the map",
+    "rule": {
+     "dm_choice": true
+    }
+   }
+  }
+ },
+ "V.B": {
+  "title": "Unusual size",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 3,
+    "result": "about 500 sq ft",
+    "sqft": 500
+   },
+   {
+    "lo": 4,
+    "hi": 6,
+    "result": "about 900 sq ft",
+    "sqft": 900
+   },
+   {
+    "lo": 7,
+    "hi": 8,
+    "result": "about 1,300 sq ft",
+    "sqft": 1300
+   },
+   {
+    "lo": 9,
+    "hi": 10,
+    "result": "about 2,000 sq ft",
+    "sqft": 2000
+   },
+   {
+    "lo": 11,
+    "hi": 12,
+    "result": "about 2,700 sq ft",
+    "sqft": 2700
+   },
+   {
+    "lo": 13,
+    "hi": 14,
+    "result": "about 3,400 sq ft",
+    "sqft": 3400
+   },
+   {
+    "lo": 15,
+    "hi": 20,
+    "result": "roll again and add to the 9-10 size",
+    "reroll": {
+     "table": "V.B",
+     "add_to_sqft": 2000,
+     "on_repeat": "double the 9-10 base each further 15-20"
+    },
+    "note": "on another 15-20 repeat, doubling the 9-10 base (2,000), and so on"
+   }
+  ]
+ },
+ "V.C": {
+  "title": "Number of exits",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 3,
+    "area": {
+     "op": "le",
+     "sqft": 600
+    },
+    "exits": 1,
+    "result": "up to 600': 1 exit(s)"
+   },
+   {
+    "lo": 1,
+    "hi": 3,
+    "area": {
+     "op": "gt",
+     "sqft": 600
+    },
+    "exits": 2,
+    "result": "over 600': 2 exit(s)"
+   },
+   {
+    "lo": 4,
+    "hi": 6,
+    "area": {
+     "op": "le",
+     "sqft": 600
+    },
+    "exits": 2,
+    "result": "up to 600': 2 exit(s)"
+   },
+   {
+    "lo": 4,
+    "hi": 6,
+    "area": {
+     "op": "gt",
+     "sqft": 600
+    },
+    "exits": 3,
+    "result": "over 600': 3 exit(s)"
+   },
+   {
+    "lo": 7,
+    "hi": 9,
+    "area": {
+     "op": "le",
+     "sqft": 600
+    },
+    "exits": 3,
+    "result": "up to 600': 3 exit(s)"
+   },
+   {
+    "lo": 7,
+    "hi": 9,
+    "area": {
+     "op": "gt",
+     "sqft": 600
+    },
+    "exits": 4,
+    "result": "over 600': 4 exit(s)"
+   },
+   {
+    "lo": 10,
+    "hi": 12,
+    "area": {
+     "op": "le",
+     "sqft": 1200
+    },
+    "exits": 0,
+    "foot": "*",
+    "secret_door_check": true,
+    "result": "up to 1200': 0 exit(s)"
+   },
+   {
+    "lo": 10,
+    "hi": 12,
+    "area": {
+     "op": "gt",
+     "sqft": 1200
+    },
+    "exits": 1,
+    "result": "over 1200': 1 exit(s)"
+   },
+   {
+    "lo": 13,
+    "hi": 15,
+    "area": {
+     "op": "le",
+     "sqft": 1600
+    },
+    "exits": 0,
+    "foot": "*",
+    "secret_door_check": true,
+    "result": "up to 1600': 0 exit(s)"
+   },
+   {
+    "lo": 13,
+    "hi": 15,
+    "area": {
+     "op": "gt",
+     "sqft": 1600
+    },
+    "exits": 1,
+    "result": "over 1600': 1 exit(s)"
+   },
+   {
+    "lo": 16,
+    "hi": 18,
+    "area": "any",
+    "exits": {
+     "die": "d4"
+    },
+    "result": "any size: 1-4 exit(s)"
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "area": "any",
+    "exits": 1,
+    "exit_type": {
+     "chamber": "door",
+     "room": "passage"
+    },
+    "result": "any size: 1 exit(s)"
+   }
+  ],
+  "note": "Area is in sq ft. Exits per the area of the room or chamber rolled on V. For each exit, location V.D, direction V.E (a door uses II), width III.A.",
+  "footnotes": {
+   "*": {
+    "note": "check once per 10 ft of wall for secret doors (V.D footnote)",
+    "rule": {
+     "secret_door_check_per_ft": 10,
+     "see": "V.D"
+    }
+   }
+  }
+ },
+ "V.D": {
+  "title": "Exit location",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 7,
+    "result": "opposite wall",
+    "wall": "opposite"
+   },
+   {
+    "lo": 8,
+    "hi": 12,
+    "result": "left wall",
+    "wall": "left"
+   },
+   {
+    "lo": 13,
+    "hi": 17,
+    "result": "right wall",
+    "wall": "right"
+   },
+   {
+    "lo": 18,
+    "hi": 20,
+    "result": "same wall",
+    "wall": "same"
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "if the space beyond the wall is already mapped: secret door 1-5, one-way door 6-10, exit goes the opposite way 11-20",
+    "subrolls": [
+     {
+      "name": "already_mapped",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 5,
+        "result": "secret door"
+       },
+       {
+        "lo": 6,
+        "hi": 10,
+        "result": "one-way door"
+       },
+       {
+        "lo": 11,
+        "hi": 20,
+        "result": "exit is in the opposite direction"
+       }
+      ],
+      "applies": "space beyond the wall already mapped"
+     }
+    ]
+   }
+  }
+ },
+ "V.E": {
+  "title": "Exit direction",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 16,
+    "result": "straight ahead",
+    "turn": {
+     "side": "ahead",
+     "deg": 0
+    }
+   },
+   {
+    "lo": 17,
+    "hi": 18,
+    "result": "45 degrees left, else right",
+    "foot": "*",
+    "turn": {
+     "side": "left",
+     "deg": 45
+    },
+    "alt": {
+     "side": "right",
+     "deg": 45
+    }
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "45 degrees right, else left",
+    "foot": "*",
+    "turn": {
+     "side": "right",
+     "deg": 45
+    },
+    "alt": {
+     "side": "left",
+     "deg": 45
+    }
+   }
+  ],
+  "note": "If the exit is a door use II instead.",
+  "width_table": "III.A",
+  "footnotes": {
+   "*": {
+    "note": "direction suits the map; prefer the one before the slash",
+    "rule": {
+     "prefer": "first"
+    }
+   }
+  }
+ },
+ "V.F": {
+  "title": "Chamber or room contents",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 12,
+    "result": "empty"
+   },
+   {
+    "lo": 13,
+    "hi": 14,
+    "result": "monster only",
+    "goto": [
+     "ext:appendix_c_dungeon_encounter_matrix"
+    ],
+    "monster": true
+   },
+   {
+    "lo": 15,
+    "hi": 17,
+    "result": "monster and treasure",
+    "goto": [
+     "ext:appendix_c_dungeon_encounter_matrix",
+     "V.G"
+    ],
+    "monster": true,
+    "treasure": true,
+    "treasure_column": "with_monster"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "special, or stairs",
+    "foot": "*",
+    "special": true,
+    "note": "DM sets by balance of level; else roll the stairs sub-roll"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "trick/trap",
+    "goto": [
+     "VII"
+    ]
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "treasure",
+    "goto": [
+     "V.G"
+    ],
+    "treasure": true,
+    "treasure_column": "without_monster"
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "special is set by the DM by balance of the level or what you desire; otherwise use the stairs roll (misprint at 7-8: read 6-8, see TABLES_NOTES)",
+    "subrolls": [
+     {
+      "name": "stairs",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 5,
+        "result": "stairway up 1 level",
+        "dir": "up",
+        "levels": 1
+       },
+       {
+        "lo": 6,
+        "hi": 8,
+        "result": "stairway up 2 levels",
+        "dir": "up",
+        "levels": 2,
+        "misprint": "printed 7-8"
+       },
+       {
+        "lo": 9,
+        "hi": 14,
+        "result": "stairway down 1 level",
+        "dir": "down",
+        "levels": 1
+       },
+       {
+        "lo": 15,
+        "hi": 19,
+        "result": "stairway down 2 levels",
+        "dir": "down",
+        "levels": 2
+       },
+       {
+        "lo": 20,
+        "hi": 20,
+        "result": "stairway down 3 levels: 2 flights of stairs and a slanting passage",
+        "dir": "down",
+        "levels": 3
+       }
+      ]
+     }
+    ],
+    "rule": {
+     "dm_choice": true,
+     "else_roll": "stairs"
+    }
+   }
+  }
+ },
+ "V.G": {
+  "title": "Treasure",
+  "die": "d%",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 25,
+    "result": "1,000 cp per level",
+    "coin": "cp",
+    "qty": 1000,
+    "per_level": true
+   },
+   {
+    "lo": 26,
+    "hi": 50,
+    "result": "1,000 sp per level",
+    "coin": "sp",
+    "qty": 1000,
+    "per_level": true
+   },
+   {
+    "lo": 51,
+    "hi": 65,
+    "result": "750 ep per level",
+    "coin": "ep",
+    "qty": 750,
+    "per_level": true
+   },
+   {
+    "lo": 66,
+    "hi": 80,
+    "result": "250 gp per level",
+    "coin": "gp",
+    "qty": 250,
+    "per_level": true
+   },
+   {
+    "lo": 81,
+    "hi": 90,
+    "result": "100 pp per level",
+    "coin": "pp",
+    "qty": 100,
+    "per_level": true
+   },
+   {
+    "lo": 91,
+    "hi": 94,
+    "result": "1-4 gems per level",
+    "gems": {
+     "die": "d4",
+     "per_level": true
+    }
+   },
+   {
+    "lo": 95,
+    "hi": 97,
+    "result": "1 jewelry piece per level",
+    "jewelry": {
+     "qty": 1,
+     "per_level": true
+    }
+   },
+   {
+    "lo": 98,
+    "hi": 100,
+    "result": "magic item",
+    "goto": [
+     "ext:magic_items_table"
+    ],
+    "magic_rolls": 1,
+    "note": "one roll on the Magic Items table (DMG p.121)"
+   }
+  ],
+  "note": "Per level = multiplied by the dungeon level. Containers: V.H, then V.I or V.J.",
+  "with_monster": {
+   "rolls": 2,
+   "on": "V.G without monster",
+   "bonus_pct": 10,
+   "note": "two rolls on the without-monster column, each total +10%"
+  },
+  "footnotes": {
+   "*": {
+    "note": "see also V.H, and V.I or V.J",
+    "rule": {
+     "goto": [
+      "V.H",
+      "V.I",
+      "V.J"
+     ]
+    }
+   }
+  }
+ },
+ "V.H": {
+  "title": "Treasure is contained in",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "Bags"
+   },
+   {
+    "lo": 3,
+    "hi": 4,
+    "result": "Sacks"
+   },
+   {
+    "lo": 5,
+    "hi": 6,
+    "result": "Small Coffers"
+   },
+   {
+    "lo": 7,
+    "hi": 8,
+    "result": "Chests"
+   },
+   {
+    "lo": 9,
+    "hi": 10,
+    "result": "Huge Chests"
+   },
+   {
+    "lo": 11,
+    "hi": 12,
+    "result": "Pottery Jars"
+   },
+   {
+    "lo": 13,
+    "hi": 14,
+    "result": "Metal Urns"
+   },
+   {
+    "lo": 15,
+    "hi": 16,
+    "result": "Stone Containers"
+   },
+   {
+    "lo": 17,
+    "hi": 18,
+    "result": "Iron Trunks"
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "Loose"
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "protection if desired: V.I on 1-8, V.J on 9-20",
+    "rule": {
+     "optional": true
+    },
+    "subrolls": [
+     {
+      "name": "protection",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 8,
+        "result": "guarded (V.I)",
+        "goto": [
+         "V.I"
+        ]
+       },
+       {
+        "lo": 9,
+        "hi": 20,
+        "result": "hidden (V.J)",
+        "goto": [
+         "V.J"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "V.I": {
+  "title": "Treasure is guarded by",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "contact poison on container"
+   },
+   {
+    "lo": 3,
+    "hi": 4,
+    "result": "contact poison on treasure"
+   },
+   {
+    "lo": 5,
+    "hi": 6,
+    "result": "poisoned needles in lock"
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "poisoned needles in handles"
+   },
+   {
+    "lo": 8,
+    "hi": 8,
+    "result": "spring darts from front of container"
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "spring darts up from top"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "spring darts up from inside bottom"
+   },
+   {
+    "lo": 11,
+    "hi": 12,
+    "result": "scything blade inside"
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "poisonous insects or reptiles inside"
+   },
+   {
+    "lo": 14,
+    "hi": 14,
+    "result": "gas on opening"
+   },
+   {
+    "lo": 15,
+    "hi": 15,
+    "result": "trapdoor in front of container"
+   },
+   {
+    "lo": 16,
+    "hi": 16,
+    "result": "trapdoor 6' in front"
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "stone block drops in front"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "spears from walls on opening"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "explosive runes"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "symbol"
+   }
+  ]
+ },
+ "V.J": {
+  "title": "Treasure is hidden by/in",
+  "die": "d20",
+  "page": 171,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 3,
+    "result": "invisibility"
+   },
+   {
+    "lo": 4,
+    "hi": 5,
+    "result": "illusion (changes or hides appearance)"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "secret space under container"
+   },
+   {
+    "lo": 7,
+    "hi": 8,
+    "result": "secret compartment in container"
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "inside ordinary item in plain view"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "disguised as something else"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "under a heap of trash or dung"
+   },
+   {
+    "lo": 12,
+    "hi": 13,
+    "result": "under a loose floor stone"
+   },
+   {
+    "lo": 14,
+    "hi": 15,
+    "result": "behind a loose wall stone"
+   },
+   {
+    "lo": 16,
+    "hi": 20,
+    "result": "in a secret room nearby"
+   }
+  ]
+ },
+ "VI": {
+  "title": "Stairs",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "down 1 level",
+    "dir": "down",
+    "levels": 1,
+    "foot": "*"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "down 2 levels",
+    "dir": "down",
+    "levels": 2,
+    "foot": "**"
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "down 3 levels",
+    "dir": "down",
+    "levels": 3,
+    "foot": "***"
+   },
+   {
+    "lo": 8,
+    "hi": 8,
+    "result": "up 1 level",
+    "dir": "up",
+    "levels": 1
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "up dead end",
+    "dir": "up",
+    "dead_end": true,
+    "chute": {
+     "chance_in6": 1,
+     "levels_down": 2
+    }
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "down dead end",
+    "dir": "down",
+    "dead_end": true,
+    "chute": {
+     "chance_in6": 1,
+     "levels_down": 1
+    }
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "chimney up 1 level, passage continues",
+    "kind": "chimney",
+    "dir": "up",
+    "levels": 1,
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "chimney up 2 levels, passage continues",
+    "kind": "chimney",
+    "dir": "up",
+    "levels": 2,
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "chimney down 2 levels, passage continues",
+    "kind": "chimney",
+    "dir": "down",
+    "levels": 2,
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 14,
+    "hi": 16,
+    "result": "trap door down 1 level, passage continues",
+    "kind": "trapdoor",
+    "dir": "down",
+    "levels": 1,
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "trap door down 2 levels, passage continues",
+    "kind": "trapdoor",
+    "dir": "down",
+    "levels": 2,
+    "again": {
+     "table": "I",
+     "ft": 30
+    }
+   },
+   {
+    "lo": 18,
+    "hi": 20,
+    "result": "up 1 then down 2 (net down 1), chamber at end",
+    "dir": "down",
+    "levels": 1,
+    "net": true,
+    "goto": [
+     "V"
+    ],
+    "note": "chamber at the end: roll on V"
+   }
+  ],
+  "note": "Roll I on ascending or descending. Check for the closing doors only after descending if playing solo.",
+  "after_table": "I",
+  "footnotes": {
+   "*": {
+    "note": "1 in 20: a door closes egress for the day",
+    "rule": {
+     "egress_door_in20": 1
+    }
+   },
+   "**": {
+    "note": "2 in 20: a door closes egress for the day",
+    "rule": {
+     "egress_door_in20": 2
+    }
+   },
+   "***": {
+    "note": "3 in 20: a door closes egress for the day",
+    "rule": {
+     "egress_door_in20": 3
+    }
+   }
+  }
+ },
+ "VII": {
+  "title": "Trick/trap",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "secret door (unless unlocated)",
+    "kind": "secret door",
+    "locate_in20": {
+     "non_elf": 3,
+     "elf": 5,
+     "magical_device": 18
+    },
+    "if_located": {
+     "goto": [
+      "II"
+     ]
+    },
+    "if_unlocated": {
+     "use_faces": [
+      6,
+      7
+     ]
+    }
+   },
+   {
+    "lo": 6,
+    "hi": 7,
+    "result": "pit 10' deep",
+    "kind": "pit",
+    "depth_ft": 10,
+    "fall_in6": 3
+   },
+   {
+    "lo": 8,
+    "hi": 8,
+    "result": "pit 10' deep with spikes",
+    "kind": "pit",
+    "depth_ft": 10,
+    "spikes": true,
+    "fall_in6": 3
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "elevator room, down 1 level",
+    "kind": "elevator",
+    "room": {
+     "w": 20,
+     "h": 20
+    },
+    "levels": 1,
+    "no_ascend_turns": 30,
+    "note": "party has entered by a door directly ahead"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "elevator room, down 2 levels",
+    "kind": "elevator",
+    "room": {
+     "w": 20,
+     "h": 20
+    },
+    "levels": 2,
+    "no_ascend_turns": 30,
+    "note": "as 9"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "elevator room, down 2-5 levels",
+    "kind": "elevator",
+    "room": {
+     "w": 20,
+     "h": 20
+    },
+    "levels": {
+     "min": 2,
+     "max": 5,
+     "on_entry": 1,
+     "per_failed_open": 1
+    },
+    "no_ascend_turns": 60,
+    "note": "1 level on entering, +1 per failed attempt to open the door, or as far as it can go"
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "sliding wall 10' behind blocks passage",
+    "kind": "sliding wall",
+    "behind_ft": 10,
+    "blocked_turns": {
+     "min": 40,
+     "max": 60
+    }
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "oil from ceiling, then flaming cinder",
+    "kind": "oil",
+    "damage": {
+     "dice": "2d6",
+     "save": "magic",
+     "saved_dice": "1d3"
+    },
+    "note": "oil equals one flask, falls on a random person"
+   },
+   {
+    "lo": 14,
+    "hi": 14,
+    "result": "pit 10' deep, walls close to crush",
+    "kind": "pit",
+    "depth_ft": 10,
+    "fall_in6": 3,
+    "crush_rounds": {
+     "min": 2,
+     "max": 5
+    }
+   },
+   {
+    "lo": 15,
+    "hi": 15,
+    "result": "arrow trap",
+    "kind": "arrow",
+    "count": {
+     "min": 1,
+     "max": 3
+    },
+    "poison_in20": 1
+   },
+   {
+    "lo": 16,
+    "hi": 16,
+    "result": "spear trap",
+    "kind": "spear",
+    "count": {
+     "min": 1,
+     "max": 3
+    },
+    "poison_in20": 1
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "gas, must be breathed to continue",
+    "kind": "gas",
+    "goto": [
+     "VII.A"
+    ],
+    "covers_ft": 60,
+    "note": "party has detected it; mark the map either way"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "falling door or ceiling stone",
+    "kind": "fall",
+    "door_damage": "1d10",
+    "stone_damage": "2d10",
+    "save": "petrification",
+    "note": "door 1-10 hp, or stone 2-20 hp to each person failing a save vs petrification; whether the save covers the door too is unclear (see TABLES_NOTES)"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "illusionary wall hiding something",
+    "kind": "illusion",
+    "subrolls": [
+     {
+      "name": "behind_wall",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 6,
+        "result": "pit (as 8)"
+       },
+       {
+        "lo": 7,
+        "hi": 10,
+        "result": "chute down (as 20)"
+       },
+       {
+        "lo": 11,
+        "hi": 20,
+        "result": "chamber with monster and treasure",
+        "goto": [
+         "V"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "chute down 1 level",
+    "kind": "chute",
+    "dir": "down",
+    "levels": 1,
+    "one_way": true,
+    "note": "cannot be ascended"
+   }
+  ]
+ },
+ "VII.A": {
+  "title": "Gas sub-table",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 7,
+    "result": "obscures vision only",
+    "effect": "obscure"
+   },
+   {
+    "lo": 8,
+    "hi": 9,
+    "result": "blinds 1-6 turns after passing through",
+    "effect": "blind",
+    "turns": {
+     "min": 1,
+     "max": 6
+    }
+   },
+   {
+    "lo": 10,
+    "hi": 12,
+    "result": "fear: run back 120 ft unless save vs magic",
+    "effect": "fear",
+    "run_ft": 120,
+    "save": "magic"
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "sleep: party asleep 2-12 turns",
+    "effect": "sleep",
+    "turns": {
+     "min": 2,
+     "max": 12
+    },
+    "note": "as the sleep spell"
+   },
+   {
+    "lo": 14,
+    "hi": 18,
+    "result": "strength: +1-6 strength to fighters for 1-10 hours",
+    "effect": "strength",
+    "points": {
+     "min": 1,
+     "max": 6
+    },
+    "hours": {
+     "min": 1,
+     "max": 10
+    },
+    "note": "as the strength spell"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "sickness: return to the surface at once",
+    "effect": "sickness"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "poison: killed unless save vs poison",
+    "effect": "poison",
+    "save": "poison"
+   }
+  ]
+ },
+ "VIII": {
+  "title": "Caves and caverns",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "cave about 40' x 60'",
+    "w": 40,
+    "h": 60
+   },
+   {
+    "lo": 6,
+    "hi": 7,
+    "result": "cave about 50' x 75'",
+    "w": 50,
+    "h": 75
+   },
+   {
+    "lo": 8,
+    "hi": 9,
+    "result": "double cave 20' x 30' and 60' x 60'",
+    "double": [
+     {
+      "w": 20,
+      "h": 30
+     },
+     {
+      "w": 60,
+      "h": 60
+     }
+    ]
+   },
+   {
+    "lo": 10,
+    "hi": 11,
+    "result": "double cave 35' x 50' and 80' x 90'",
+    "foot": "*",
+    "double": [
+     {
+      "w": 35,
+      "h": 50
+     },
+     {
+      "w": 80,
+      "h": 90
+     }
+    ]
+   },
+   {
+    "lo": 12,
+    "hi": 14,
+    "result": "cavern about 95' x 125'",
+    "foot": "*",
+    "w": 95,
+    "h": 125
+   },
+   {
+    "lo": 15,
+    "hi": 16,
+    "result": "cavern about 120' x 150'",
+    "w": 120,
+    "h": 150
+   },
+   {
+    "lo": 17,
+    "hi": 18,
+    "result": "cavern about 150' x 200'",
+    "foot": "*",
+    "w": 150,
+    "h": 200
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "mammoth cavern 250-300' x 350-400'",
+    "foot": "**",
+    "w": [
+     250,
+     300
+    ],
+    "h": [
+     350,
+     400
+    ]
+   }
+  ],
+  "note": "For the lowest levels: substitute caves and caverns where rooms and chambers are indicated; exits as above (V.C).",
+  "footnotes": {
+   "*": {
+    "note": "roll for a pool in it (VIII.A)",
+    "rule": {
+     "goto": [
+      "VIII.A"
+     ]
+    }
+   },
+   "**": {
+    "note": "roll for a lake in it (VIII.B)",
+    "rule": {
+     "goto": [
+      "VIII.B"
+     ]
+    }
+   }
+  }
+ },
+ "VIII.A": {
+  "title": "Pools",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 8,
+    "result": "no pool"
+   },
+   {
+    "lo": 9,
+    "hi": 10,
+    "result": "pool, no monster"
+   },
+   {
+    "lo": 11,
+    "hi": 12,
+    "result": "pool, monster",
+    "monster": true
+   },
+   {
+    "lo": 13,
+    "hi": 18,
+    "result": "pool, monster and treasure",
+    "monster": true,
+    "treasure": true
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "magical pool",
+    "foot": "*",
+    "goto": [
+     "VIII.C"
+    ]
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "magical pool: roll VIII.C",
+    "rule": {
+     "goto": [
+      "VIII.C"
+     ]
+    }
+   }
+  }
+ },
+ "VIII.B": {
+  "title": "Lakes",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 10,
+    "result": "no lake"
+   },
+   {
+    "lo": 11,
+    "hi": 15,
+    "result": "lake, no monsters"
+   },
+   {
+    "lo": 16,
+    "hi": 18,
+    "result": "lake, monsters",
+    "foot": "*",
+    "monster": true
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "enchanted lake",
+    "foot": "**",
+    "monster_guard_pct": 90
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "monster and treasure from the appropriate encounter matrix",
+    "rule": {
+     "goto": [
+      "ext:appendix_c_dungeon_encounter_matrix"
+     ]
+    }
+   },
+   "**": {
+    "note": "crossing it leads to another dimension, a special temple etc.; with no special map, treat as a lake with monsters; 90% a monster guards it",
+    "rule": {
+     "other_dimension": true,
+     "fallback": "lake with monsters",
+     "monster_guard_pct": 90
+    }
+   }
+  }
+ },
+ "VIII.C": {
+  "title": "Magic pools",
+  "die": "d20",
+  "page": 172,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 8,
+    "result": "turns gold to platinum or lead, once",
+    "one_time": true,
+    "subrolls": [
+     {
+      "name": "becomes",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 11,
+        "result": "platinum"
+       },
+       {
+        "lo": 12,
+        "hi": 20,
+        "result": "lead"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lo": 9,
+    "hi": 15,
+    "result": "adds to or subtracts from one characteristic of all in it, once",
+    "one_time": true,
+    "subrolls": [
+     {
+      "name": "direction",
+      "die": "d6",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 3,
+        "result": "add"
+       },
+       {
+        "lo": 4,
+        "hi": 6,
+        "result": "subtract"
+       }
+      ],
+      "applies": "check for each character"
+     },
+     {
+      "name": "characteristic",
+      "die": "d6",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 1,
+        "result": "strength"
+       },
+       {
+        "lo": 2,
+        "hi": 2,
+        "result": "intelligence"
+       },
+       {
+        "lo": 3,
+        "hi": 3,
+        "result": "wisdom"
+       },
+       {
+        "lo": 4,
+        "hi": 4,
+        "result": "dexterity"
+       },
+       {
+        "lo": 5,
+        "hi": 5,
+        "result": "constitution"
+       },
+       {
+        "lo": 6,
+        "hi": 6,
+        "result": "charisma"
+       }
+      ]
+     },
+     {
+      "name": "amount",
+      "die": "d3",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 1,
+        "result": "1 point"
+       },
+       {
+        "lo": 2,
+        "hi": 2,
+        "result": "2 points"
+       },
+       {
+        "lo": 3,
+        "hi": 3,
+        "result": "3 points"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lo": 16,
+    "hi": 17,
+    "result": "talking pool: 1 wish for its alignment, 1-20 damage to others",
+    "wish": {
+     "withhold_up_to": "1 day"
+    },
+    "damage_others": "1d20",
+    "subrolls": [
+     {
+      "name": "alignment",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 6,
+        "result": "lawful good"
+       },
+       {
+        "lo": 7,
+        "hi": 9,
+        "result": "lawful evil"
+       },
+       {
+        "lo": 10,
+        "hi": 12,
+        "result": "chaotic good"
+       },
+       {
+        "lo": 13,
+        "hi": 17,
+        "result": "chaotic evil"
+       },
+       {
+        "lo": 18,
+        "hi": 20,
+        "result": "neutral"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lo": 18,
+    "hi": 20,
+    "result": "transporter pool",
+    "subrolls": [
+     {
+      "name": "destination",
+      "die": "d20",
+      "entries": [
+       {
+        "lo": 1,
+        "hi": 7,
+        "result": "back to the surface"
+       },
+       {
+        "lo": 8,
+        "hi": 12,
+        "result": "elsewhere on the level"
+       },
+       {
+        "lo": 13,
+        "hi": 16,
+        "result": "down 1 level"
+       },
+       {
+        "lo": 17,
+        "hi": 20,
+        "result": "100 miles away, outdoor adventure"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "footnotes": {
+   "*": {
+    "note": "characters must enter a pool to learn what it is",
+    "rule": {
+     "identify_by_entering": true
+    }
+   }
+  }
+ },
+ "G.traps": {
+  "title": "Trap list (Appendix G)",
+  "die": "d%",
+  "page": 216,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "Arrow trap"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "Arrow trap, poisoned"
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "Ball trap"
+   },
+   {
+    "lo": 8,
+    "hi": 9,
+    "result": "Caltrops"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "Caltrops, poisoned"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "Ceiling block falls"
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "Ceiling collapses"
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "Ceiling lowers"
+   },
+   {
+    "lo": 14,
+    "hi": 16,
+    "result": "Chute"
+   },
+   {
+    "lo": 17,
+    "hi": 18,
+    "result": "Door, falling"
+   },
+   {
+    "lo": 19,
+    "hi": 23,
+    "result": "Door, one way"
+   },
+   {
+    "lo": 24,
+    "hi": 30,
+    "result": "Door, resisting"
+   },
+   {
+    "lo": 31,
+    "hi": 31,
+    "result": "Door, specific"
+   },
+   {
+    "lo": 32,
+    "hi": 32,
+    "result": "Door, spring"
+   },
+   {
+    "lo": 33,
+    "hi": 33,
+    "result": "Floor, collapsing"
+   },
+   {
+    "lo": 34,
+    "hi": 34,
+    "result": "Floor, illusionary"
+   },
+   {
+    "lo": 35,
+    "hi": 36,
+    "result": "Gas, blinding"
+   },
+   {
+    "lo": 37,
+    "hi": 38,
+    "result": "Gas, corroding"
+   },
+   {
+    "lo": 39,
+    "hi": 40,
+    "result": "Gas, fear"
+   },
+   {
+    "lo": 41,
+    "hi": 42,
+    "result": "Gas, nausea"
+   },
+   {
+    "lo": 43,
+    "hi": 46,
+    "result": "Gas, obscuring"
+   },
+   {
+    "lo": 47,
+    "hi": 48,
+    "result": "Gas, poison"
+   },
+   {
+    "lo": 49,
+    "hi": 50,
+    "result": "Gas, sleep"
+   },
+   {
+    "lo": 51,
+    "hi": 52,
+    "result": "Gas, slowing"
+   },
+   {
+    "lo": 53,
+    "hi": 54,
+    "result": "Gas, weakness"
+   },
+   {
+    "lo": 55,
+    "hi": 56,
+    "result": "Jaw trap"
+   },
+   {
+    "lo": 57,
+    "hi": 57,
+    "result": "Lightning bolt"
+   },
+   {
+    "lo": 58,
+    "hi": 59,
+    "result": "Pendulum, ball or blade"
+   },
+   {
+    "lo": 60,
+    "hi": 63,
+    "result": "Pit"
+   },
+   {
+    "lo": 64,
+    "hi": 65,
+    "result": "Pit, locking"
+   },
+   {
+    "lo": 66,
+    "hi": 67,
+    "result": "Pit, locking & flooding"
+   },
+   {
+    "lo": 68,
+    "hi": 70,
+    "result": "Pit, with spikes"
+   },
+   {
+    "lo": 71,
+    "hi": 72,
+    "result": "Pit, with poisoned spikes"
+   },
+   {
+    "lo": 73,
+    "hi": 77,
+    "result": "Passage, blocked by falling bars"
+   },
+   {
+    "lo": 78,
+    "hi": 79,
+    "result": "Passage, closed by stone block"
+   },
+   {
+    "lo": 80,
+    "hi": 80,
+    "result": "Room, elevator"
+   },
+   {
+    "lo": 81,
+    "hi": 81,
+    "result": "Room, flooding"
+   },
+   {
+    "lo": 82,
+    "hi": 82,
+    "result": "Room, sliding"
+   },
+   {
+    "lo": 83,
+    "hi": 84,
+    "result": "Scything blade"
+   },
+   {
+    "lo": 85,
+    "hi": 87,
+    "result": "Spear trap"
+   },
+   {
+    "lo": 88,
+    "hi": 88,
+    "result": "Spear trap, poisoned"
+   },
+   {
+    "lo": 89,
+    "hi": 89,
+    "result": "Stairs, collapsing"
+   },
+   {
+    "lo": 90,
+    "hi": 91,
+    "result": "Teleporter"
+   },
+   {
+    "lo": 92,
+    "hi": 92,
+    "result": "Vent, acid"
+   },
+   {
+    "lo": 93,
+    "hi": 94,
+    "result": "Vent, fire"
+   },
+   {
+    "lo": 95,
+    "hi": 100,
+    "result": "Vent, gas"
+   }
+  ],
+  "note": "A list of trap names only; the book gives no further procedure. Gas and similar entries may use VII.A as a guide."
+ },
+ "dress.air_currents": {
+  "title": "Dungeon dressing: air currents",
+  "die": "d%",
+  "page": 217,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "breeze, slight"
+   },
+   {
+    "lo": 6,
+    "hi": 10,
+    "result": "breeze, slight, damp"
+   },
+   {
+    "lo": 11,
+    "hi": 12,
+    "result": "breeze, gusting"
+   },
+   {
+    "lo": 13,
+    "hi": 18,
+    "result": "cold current"
+   },
+   {
+    "lo": 19,
+    "hi": 20,
+    "result": "downdraft, slight"
+   },
+   {
+    "lo": 21,
+    "hi": 22,
+    "result": "downdraft, strong"
+   },
+   {
+    "lo": 23,
+    "hi": 69,
+    "result": "still"
+   },
+   {
+    "lo": 70,
+    "hi": 75,
+    "result": "still, very chill"
+   },
+   {
+    "lo": 76,
+    "hi": 85,
+    "result": "still, warm (or hot)"
+   },
+   {
+    "lo": 86,
+    "hi": 87,
+    "result": "updraft, slight"
+   },
+   {
+    "lo": 88,
+    "hi": 89,
+    "result": "updraft, strong"
+   },
+   {
+    "lo": 90,
+    "hi": 93,
+    "result": "wind, strong"
+   },
+   {
+    "lo": 94,
+    "hi": 95,
+    "result": "wind, strong, gusting"
+   },
+   {
+    "lo": 96,
+    "hi": 100,
+    "result": "wind, strong, moaning"
+   }
+  ]
+ },
+ "dress.odors": {
+  "title": "Dungeon dressing: odors",
+  "die": "d%",
+  "page": 217,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 3,
+    "result": "acrid smell"
+   },
+   {
+    "lo": 4,
+    "hi": 5,
+    "result": "chlorine smell"
+   },
+   {
+    "lo": 6,
+    "hi": 39,
+    "result": "dank, mouldy smell"
+   },
+   {
+    "lo": 40,
+    "hi": 49,
+    "result": "earthy smell"
+   },
+   {
+    "lo": 50,
+    "hi": 57,
+    "result": "manure smell"
+   },
+   {
+    "lo": 58,
+    "hi": 61,
+    "result": "metallic smell"
+   },
+   {
+    "lo": 62,
+    "hi": 65,
+    "result": "ozone smell"
+   },
+   {
+    "lo": 66,
+    "hi": 70,
+    "result": "putrid smell"
+   },
+   {
+    "lo": 71,
+    "hi": 75,
+    "result": "rotting vegetation smell"
+   },
+   {
+    "lo": 76,
+    "hi": 77,
+    "result": "salty, wet smell"
+   },
+   {
+    "lo": 78,
+    "hi": 82,
+    "result": "smoky smell"
+   },
+   {
+    "lo": 83,
+    "hi": 89,
+    "result": "stale, fetid smell"
+   },
+   {
+    "lo": 90,
+    "hi": 95,
+    "result": "sulphurous smell"
+   },
+   {
+    "lo": 96,
+    "hi": 100,
+    "result": "urine smell"
+   }
+  ]
+ },
+ "dress.air": {
+  "title": "Dungeon dressing: air",
+  "die": "d%",
+  "page": 217,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 70,
+    "result": "clear"
+   },
+   {
+    "lo": 71,
+    "hi": 80,
+    "result": "foggy (or steamy)"
+   },
+   {
+    "lo": 81,
+    "hi": 88,
+    "result": "foggy near floor (or steamy)"
+   },
+   {
+    "lo": 89,
+    "hi": 90,
+    "result": "hazy (dust)"
+   },
+   {
+    "lo": 91,
+    "hi": 98,
+    "result": "hazy (smoke)"
+   },
+   {
+    "lo": 99,
+    "hi": 100,
+    "result": "misted"
+   }
+  ],
+  "note": "Note air and odour in the level key; if rolled, keep some logic across the level."
+ },
+ "dress.general": {
+  "title": "Dungeon dressing: general items",
+  "die": "d%",
+  "page": 217,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 1,
+    "result": "arrow, broken"
+   },
+   {
+    "lo": 2,
+    "hi": 4,
+    "result": "ashes"
+   },
+   {
+    "lo": 5,
+    "hi": 6,
+    "result": "bones"
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "bottle, broken"
+   },
+   {
+    "lo": 8,
+    "hi": 8,
+    "result": "chain, corroded"
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "club, splintered"
+   },
+   {
+    "lo": 10,
+    "hi": 19,
+    "result": "cobwebs"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "coin, copper (bent)"
+   },
+   {
+    "lo": 21,
+    "hi": 22,
+    "result": "cracks, ceiling"
+   },
+   {
+    "lo": 23,
+    "hi": 24,
+    "result": "cracks, floor"
+   },
+   {
+    "lo": 25,
+    "hi": 26,
+    "result": "cracks, wall"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "dagger hilt"
+   },
+   {
+    "lo": 28,
+    "hi": 29,
+    "result": "dampness, ceiling"
+   },
+   {
+    "lo": 30,
+    "hi": 33,
+    "result": "dampness, wall"
+   },
+   {
+    "lo": 34,
+    "hi": 40,
+    "result": "dripping"
+   },
+   {
+    "lo": 41,
+    "hi": 41,
+    "result": "dried blood"
+   },
+   {
+    "lo": 42,
+    "hi": 44,
+    "result": "dung"
+   },
+   {
+    "lo": 45,
+    "hi": 49,
+    "result": "dust"
+   },
+   {
+    "lo": 50,
+    "hi": 50,
+    "result": "flask, cracked"
+   },
+   {
+    "lo": 51,
+    "hi": 51,
+    "result": "food scraps"
+   },
+   {
+    "lo": 52,
+    "hi": 52,
+    "result": "fungi, common"
+   },
+   {
+    "lo": 53,
+    "hi": 55,
+    "result": "guano"
+   },
+   {
+    "lo": 56,
+    "hi": 56,
+    "result": "hair/fur bits"
+   },
+   {
+    "lo": 57,
+    "hi": 57,
+    "result": "hammer head, cracked"
+   },
+   {
+    "lo": 58,
+    "hi": 58,
+    "result": "helmet, badly dented"
+   },
+   {
+    "lo": 59,
+    "hi": 59,
+    "result": "iron bar, bent, rusted"
+   },
+   {
+    "lo": 60,
+    "hi": 60,
+    "result": "javelin head, blunt"
+   },
+   {
+    "lo": 61,
+    "hi": 61,
+    "result": "leather boot"
+   },
+   {
+    "lo": 62,
+    "hi": 64,
+    "result": "leaves (dry) & twigs"
+   },
+   {
+    "lo": 65,
+    "hi": 68,
+    "result": "mold (common)"
+   },
+   {
+    "lo": 69,
+    "hi": 69,
+    "result": "pick handle"
+   },
+   {
+    "lo": 70,
+    "hi": 70,
+    "result": "pole, broken (5 2/3')"
+   },
+   {
+    "lo": 71,
+    "hi": 71,
+    "result": "pottery shards"
+   },
+   {
+    "lo": 72,
+    "hi": 73,
+    "result": "rags"
+   },
+   {
+    "lo": 74,
+    "hi": 74,
+    "result": "rope, rotten"
+   },
+   {
+    "lo": 75,
+    "hi": 76,
+    "result": "rubble & dirt"
+   },
+   {
+    "lo": 77,
+    "hi": 77,
+    "result": "sack, torn"
+   },
+   {
+    "lo": 78,
+    "hi": 78,
+    "result": "slimy coating, ceiling"
+   },
+   {
+    "lo": 79,
+    "hi": 79,
+    "result": "slimy coating, floor"
+   },
+   {
+    "lo": 80,
+    "hi": 80,
+    "result": "slimy coating, wall"
+   },
+   {
+    "lo": 81,
+    "hi": 81,
+    "result": "spike, rusted"
+   },
+   {
+    "lo": 82,
+    "hi": 83,
+    "result": "sticks"
+   },
+   {
+    "lo": 84,
+    "hi": 84,
+    "result": "stones, small"
+   },
+   {
+    "lo": 85,
+    "hi": 85,
+    "result": "straw"
+   },
+   {
+    "lo": 86,
+    "hi": 86,
+    "result": "sword blade, broken"
+   },
+   {
+    "lo": 87,
+    "hi": 87,
+    "result": "teeth/fangs, scattered"
+   },
+   {
+    "lo": 88,
+    "hi": 88,
+    "result": "torch stub"
+   },
+   {
+    "lo": 89,
+    "hi": 89,
+    "result": "wall scratchings"
+   },
+   {
+    "lo": 90,
+    "hi": 91,
+    "result": "water, small puddle"
+   },
+   {
+    "lo": 92,
+    "hi": 93,
+    "result": "water, large puddle"
+   },
+   {
+    "lo": 94,
+    "hi": 95,
+    "result": "water, trickle"
+   },
+   {
+    "lo": 96,
+    "hi": 96,
+    "result": "wax drippings"
+   },
+   {
+    "lo": 97,
+    "hi": 97,
+    "result": "wax blob (candle stub)"
+   },
+   {
+    "lo": 98,
+    "hi": 100,
+    "result": "wood pieces, rotting"
+   }
+  ],
+  "note": "Place randomly or by choice, suggested interval 60 ft or more between placements."
+ },
+ "dress.sounds": {
+  "title": "Dungeon dressing: unexplained sounds and weird noises",
+  "die": "d%",
+  "page": 217,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "bang, slam"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "bellow (ing)"
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "bong"
+   },
+   {
+    "lo": 8,
+    "hi": 8,
+    "result": "buzzing"
+   },
+   {
+    "lo": 9,
+    "hi": 10,
+    "result": "chanting"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "chiming"
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "chirping"
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "clanking"
+   },
+   {
+    "lo": 14,
+    "hi": 14,
+    "result": "clashing"
+   },
+   {
+    "lo": 15,
+    "hi": 15,
+    "result": "clicking"
+   },
+   {
+    "lo": 16,
+    "hi": 16,
+    "result": "coughing"
+   },
+   {
+    "lo": 17,
+    "hi": 18,
+    "result": "creaking"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "drumming"
+   },
+   {
+    "lo": 20,
+    "hi": 23,
+    "result": "footsteps (ahead)"
+   },
+   {
+    "lo": 24,
+    "hi": 26,
+    "result": "footsteps (approaching)"
+   },
+   {
+    "lo": 27,
+    "hi": 29,
+    "result": "footsteps (behind)"
+   },
+   {
+    "lo": 30,
+    "hi": 31,
+    "result": "footsteps (receding)"
+   },
+   {
+    "lo": 32,
+    "hi": 33,
+    "result": "footsteps (side)"
+   },
+   {
+    "lo": 34,
+    "hi": 35,
+    "result": "giggling (faint)"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "gong"
+   },
+   {
+    "lo": 37,
+    "hi": 39,
+    "result": "grating"
+   },
+   {
+    "lo": 40,
+    "hi": 41,
+    "result": "groaning"
+   },
+   {
+    "lo": 42,
+    "hi": 42,
+    "result": "grunting"
+   },
+   {
+    "lo": 43,
+    "hi": 44,
+    "result": "hissing"
+   },
+   {
+    "lo": 45,
+    "hi": 45,
+    "result": "hooting"
+   },
+   {
+    "lo": 46,
+    "hi": 46,
+    "result": "horn/trumpet sounding"
+   },
+   {
+    "lo": 47,
+    "hi": 47,
+    "result": "howling"
+   },
+   {
+    "lo": 48,
+    "hi": 48,
+    "result": "humming"
+   },
+   {
+    "lo": 49,
+    "hi": 49,
+    "result": "jingling"
+   },
+   {
+    "lo": 50,
+    "hi": 53,
+    "result": "knocking"
+   },
+   {
+    "lo": 54,
+    "hi": 55,
+    "result": "laughter"
+   },
+   {
+    "lo": 56,
+    "hi": 57,
+    "result": "moaning"
+   },
+   {
+    "lo": 58,
+    "hi": 60,
+    "result": "murmuring"
+   },
+   {
+    "lo": 61,
+    "hi": 61,
+    "result": "music"
+   },
+   {
+    "lo": 62,
+    "hi": 62,
+    "result": "rattling"
+   },
+   {
+    "lo": 63,
+    "hi": 63,
+    "result": "ringing"
+   },
+   {
+    "lo": 64,
+    "hi": 64,
+    "result": "roar(ing)"
+   },
+   {
+    "lo": 65,
+    "hi": 68,
+    "result": "rustling"
+   },
+   {
+    "lo": 69,
+    "hi": 72,
+    "result": "scratching/scrabbling"
+   },
+   {
+    "lo": 73,
+    "hi": 74,
+    "result": "scream(ing)"
+   },
+   {
+    "lo": 75,
+    "hi": 77,
+    "result": "scuttling"
+   },
+   {
+    "lo": 78,
+    "hi": 78,
+    "result": "shuffling"
+   },
+   {
+    "lo": 79,
+    "hi": 80,
+    "result": "slithering"
+   },
+   {
+    "lo": 81,
+    "hi": 81,
+    "result": "snapping"
+   },
+   {
+    "lo": 82,
+    "hi": 82,
+    "result": "sneezing"
+   },
+   {
+    "lo": 83,
+    "hi": 83,
+    "result": "sobbing"
+   },
+   {
+    "lo": 84,
+    "hi": 84,
+    "result": "splashing"
+   },
+   {
+    "lo": 85,
+    "hi": 85,
+    "result": "splintering"
+   },
+   {
+    "lo": 86,
+    "hi": 87,
+    "result": "squeaking"
+   },
+   {
+    "lo": 88,
+    "hi": 88,
+    "result": "squealing"
+   },
+   {
+    "lo": 89,
+    "hi": 90,
+    "result": "tapping"
+   },
+   {
+    "lo": 91,
+    "hi": 92,
+    "result": "thud"
+   },
+   {
+    "lo": 93,
+    "hi": 94,
+    "result": "thumping"
+   },
+   {
+    "lo": 95,
+    "hi": 95,
+    "result": "tinkling"
+   },
+   {
+    "lo": 96,
+    "hi": 96,
+    "result": "twanging"
+   },
+   {
+    "lo": 97,
+    "hi": 97,
+    "result": "whining"
+   },
+   {
+    "lo": 98,
+    "hi": 98,
+    "result": "whispering"
+   },
+   {
+    "lo": 99,
+    "hi": 100,
+    "result": "whistling"
+   }
+  ],
+  "note": "Select as desired. Locate in 20-40 ft areas for detection, at least 120 ft between each."
+ },
+ "dress.furnishings": {
+  "title": "Furnishing and appointments, general",
+  "die": "d%",
+  "page": 218,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 1,
+    "result": "altar"
+   },
+   {
+    "lo": 2,
+    "hi": 2,
+    "result": "armchair"
+   },
+   {
+    "lo": 3,
+    "hi": 3,
+    "result": "armoire"
+   },
+   {
+    "lo": 4,
+    "hi": 4,
+    "result": "arras"
+   },
+   {
+    "lo": 5,
+    "hi": 5,
+    "result": "bag"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "barrel"
+   },
+   {
+    "lo": 7,
+    "hi": 8,
+    "result": "bed"
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "bench"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "blanket"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "box (large)"
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "brazier & charcoal"
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "bucket"
+   },
+   {
+    "lo": 14,
+    "hi": 14,
+    "result": "buffet"
+   },
+   {
+    "lo": 15,
+    "hi": 15,
+    "result": "bunks"
+   },
+   {
+    "lo": 16,
+    "hi": 16,
+    "result": "butt (large barrel)"
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "cabinet"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "candelabrum"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "carpet (largish)"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "cask"
+   },
+   {
+    "lo": 21,
+    "hi": 21,
+    "result": "chandelier"
+   },
+   {
+    "lo": 22,
+    "hi": 22,
+    "result": "charcoal"
+   },
+   {
+    "lo": 23,
+    "hi": 24,
+    "result": "chair"
+   },
+   {
+    "lo": 25,
+    "hi": 25,
+    "result": "chair, padded"
+   },
+   {
+    "lo": 26,
+    "hi": 26,
+    "result": "chair, padded, arm"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "chest, large"
+   },
+   {
+    "lo": 28,
+    "hi": 28,
+    "result": "chest, medium"
+   },
+   {
+    "lo": 29,
+    "hi": 29,
+    "result": "chest of drawers"
+   },
+   {
+    "lo": 30,
+    "hi": 30,
+    "result": "closet (wardrobe)"
+   },
+   {
+    "lo": 31,
+    "hi": 31,
+    "result": "coal"
+   },
+   {
+    "lo": 32,
+    "hi": 33,
+    "result": "couch"
+   },
+   {
+    "lo": 34,
+    "hi": 34,
+    "result": "crate"
+   },
+   {
+    "lo": 35,
+    "hi": 35,
+    "result": "cresset"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "cupboard"
+   },
+   {
+    "lo": 37,
+    "hi": 37,
+    "result": "cushion"
+   },
+   {
+    "lo": 38,
+    "hi": 38,
+    "result": "dais"
+   },
+   {
+    "lo": 39,
+    "hi": 39,
+    "result": "desk"
+   },
+   {
+    "lo": 40,
+    "hi": 42,
+    "result": "fireplace & wood"
+   },
+   {
+    "lo": 43,
+    "hi": 43,
+    "result": "fireplace with mantle"
+   },
+   {
+    "lo": 44,
+    "hi": 44,
+    "result": "firkin"
+   },
+   {
+    "lo": 45,
+    "hi": 45,
+    "result": "fountain"
+   },
+   {
+    "lo": 46,
+    "hi": 46,
+    "result": "fresco"
+   },
+   {
+    "lo": 47,
+    "hi": 47,
+    "result": "grindstone"
+   },
+   {
+    "lo": 48,
+    "hi": 48,
+    "result": "hamper"
+   },
+   {
+    "lo": 49,
+    "hi": 49,
+    "result": "hassock"
+   },
+   {
+    "lo": 50,
+    "hi": 50,
+    "result": "hogshead"
+   },
+   {
+    "lo": 51,
+    "hi": 51,
+    "result": "idol (largish)"
+   },
+   {
+    "lo": 52,
+    "hi": 52,
+    "result": "keg"
+   },
+   {
+    "lo": 53,
+    "hi": 53,
+    "result": "loom"
+   },
+   {
+    "lo": 54,
+    "hi": 54,
+    "result": "mat"
+   },
+   {
+    "lo": 55,
+    "hi": 55,
+    "result": "mattress"
+   },
+   {
+    "lo": 56,
+    "hi": 56,
+    "result": "pail"
+   },
+   {
+    "lo": 57,
+    "hi": 57,
+    "result": "painting"
+   },
+   {
+    "lo": 58,
+    "hi": 60,
+    "result": "pallet"
+   },
+   {
+    "lo": 61,
+    "hi": 61,
+    "result": "pedestal"
+   },
+   {
+    "lo": 62,
+    "hi": 64,
+    "result": "pegs"
+   },
+   {
+    "lo": 65,
+    "hi": 65,
+    "result": "pillow"
+   },
+   {
+    "lo": 66,
+    "hi": 66,
+    "result": "pipe (large cask)"
+   },
+   {
+    "lo": 67,
+    "hi": 67,
+    "result": "quilt"
+   },
+   {
+    "lo": 68,
+    "hi": 70,
+    "result": "rug (small-medium)"
+   },
+   {
+    "lo": 71,
+    "hi": 71,
+    "result": "rushes"
+   },
+   {
+    "lo": 72,
+    "hi": 72,
+    "result": "sack"
+   },
+   {
+    "lo": 73,
+    "hi": 73,
+    "result": "sconce, wall"
+   },
+   {
+    "lo": 74,
+    "hi": 74,
+    "result": "screen"
+   },
+   {
+    "lo": 75,
+    "hi": 75,
+    "result": "sheet"
+   },
+   {
+    "lo": 76,
+    "hi": 77,
+    "result": "shelf"
+   },
+   {
+    "lo": 78,
+    "hi": 78,
+    "result": "shrine"
+   },
+   {
+    "lo": 79,
+    "hi": 79,
+    "result": "sideboard"
+   },
+   {
+    "lo": 80,
+    "hi": 80,
+    "result": "sofa"
+   },
+   {
+    "lo": 81,
+    "hi": 81,
+    "result": "staff, normal"
+   },
+   {
+    "lo": 82,
+    "hi": 82,
+    "result": "stand"
+   },
+   {
+    "lo": 83,
+    "hi": 83,
+    "result": "statue"
+   },
+   {
+    "lo": 84,
+    "hi": 84,
+    "result": "stool, high"
+   },
+   {
+    "lo": 85,
+    "hi": 85,
+    "result": "stool, normal"
+   },
+   {
+    "lo": 86,
+    "hi": 86,
+    "result": "table, large"
+   },
+   {
+    "lo": 87,
+    "hi": 87,
+    "result": "table, long"
+   },
+   {
+    "lo": 88,
+    "hi": 88,
+    "result": "table, low"
+   },
+   {
+    "lo": 89,
+    "hi": 89,
+    "result": "table, round"
+   },
+   {
+    "lo": 90,
+    "hi": 90,
+    "result": "table, small"
+   },
+   {
+    "lo": 91,
+    "hi": 91,
+    "result": "table, trestle"
+   },
+   {
+    "lo": 92,
+    "hi": 92,
+    "result": "tapestry"
+   },
+   {
+    "lo": 93,
+    "hi": 93,
+    "result": "throne"
+   },
+   {
+    "lo": 94,
+    "hi": 94,
+    "result": "trunk"
+   },
+   {
+    "lo": 95,
+    "hi": 95,
+    "result": "tub"
+   },
+   {
+    "lo": 96,
+    "hi": 96,
+    "result": "tun"
+   },
+   {
+    "lo": 97,
+    "hi": 97,
+    "result": "urn"
+   },
+   {
+    "lo": 98,
+    "hi": 98,
+    "result": "wall basin and font"
+   },
+   {
+    "lo": 99,
+    "hi": 99,
+    "result": "wood billets"
+   },
+   {
+    "lo": 100,
+    "hi": 100,
+    "result": "workbench"
+   }
+  ],
+  "note": "Select from the list; random use only to round out an area."
+ },
+ "dress.religious": {
+  "title": "Religious articles and furnishings",
+  "die": "d%",
+  "page": 218,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 5,
+    "result": "altar"
+   },
+   {
+    "lo": 6,
+    "hi": 8,
+    "result": "bell(s)"
+   },
+   {
+    "lo": 9,
+    "hi": 11,
+    "result": "brazier(s)"
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "candelabra"
+   },
+   {
+    "lo": 13,
+    "hi": 14,
+    "result": "candles"
+   },
+   {
+    "lo": 15,
+    "hi": 15,
+    "result": "candlesticks"
+   },
+   {
+    "lo": 16,
+    "hi": 16,
+    "result": "cassocks"
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "chime(s)"
+   },
+   {
+    "lo": 18,
+    "hi": 19,
+    "result": "cloth (altar)"
+   },
+   {
+    "lo": 20,
+    "hi": 23,
+    "result": "columns/pillars"
+   },
+   {
+    "lo": 24,
+    "hi": 24,
+    "result": "curtain/tapestry"
+   },
+   {
+    "lo": 25,
+    "hi": 25,
+    "result": "drum"
+   },
+   {
+    "lo": 26,
+    "hi": 27,
+    "result": "font"
+   },
+   {
+    "lo": 28,
+    "hi": 29,
+    "result": "gong"
+   },
+   {
+    "lo": 30,
+    "hi": 35,
+    "result": "holy/unholy symbol(s)"
+   },
+   {
+    "lo": 36,
+    "hi": 37,
+    "result": "holy/unholy writings"
+   },
+   {
+    "lo": 38,
+    "hi": 43,
+    "result": "idol(s)"
+   },
+   {
+    "lo": 44,
+    "hi": 48,
+    "result": "incense burner(s)"
+   },
+   {
+    "lo": 49,
+    "hi": 49,
+    "result": "kneeling bench"
+   },
+   {
+    "lo": 50,
+    "hi": 53,
+    "result": "lamp(s)"
+   },
+   {
+    "lo": 54,
+    "hi": 54,
+    "result": "lectern"
+   },
+   {
+    "lo": 55,
+    "hi": 55,
+    "result": "mosaics"
+   },
+   {
+    "lo": 56,
+    "hi": 58,
+    "result": "offertory container"
+   },
+   {
+    "lo": 59,
+    "hi": 59,
+    "result": "paintings/frescoes"
+   },
+   {
+    "lo": 60,
+    "hi": 61,
+    "result": "pews"
+   },
+   {
+    "lo": 62,
+    "hi": 62,
+    "result": "pipes (musical)"
+   },
+   {
+    "lo": 63,
+    "hi": 63,
+    "result": "prayer rug"
+   },
+   {
+    "lo": 64,
+    "hi": 64,
+    "result": "pulpit"
+   },
+   {
+    "lo": 65,
+    "hi": 65,
+    "result": "rail"
+   },
+   {
+    "lo": 66,
+    "hi": 67,
+    "result": "robes"
+   },
+   {
+    "lo": 68,
+    "hi": 69,
+    "result": "sanctuary"
+   },
+   {
+    "lo": 70,
+    "hi": 71,
+    "result": "screen"
+   },
+   {
+    "lo": 72,
+    "hi": 76,
+    "result": "shrine"
+   },
+   {
+    "lo": 77,
+    "hi": 77,
+    "result": "side chair(s)"
+   },
+   {
+    "lo": 78,
+    "hi": 79,
+    "result": "stand"
+   },
+   {
+    "lo": 80,
+    "hi": 82,
+    "result": "statue(s)"
+   },
+   {
+    "lo": 83,
+    "hi": 83,
+    "result": "throne"
+   },
+   {
+    "lo": 84,
+    "hi": 85,
+    "result": "thurible"
+   },
+   {
+    "lo": 86,
+    "hi": 88,
+    "result": "tripod"
+   },
+   {
+    "lo": 89,
+    "hi": 90,
+    "result": "vestry"
+   },
+   {
+    "lo": 91,
+    "hi": 97,
+    "result": "vestments"
+   },
+   {
+    "lo": 98,
+    "hi": 99,
+    "result": "votive light"
+   },
+   {
+    "lo": 100,
+    "hi": 100,
+    "result": "whistle"
+   }
+  ],
+  "note": "Select from the list; random use only to round out or fill in."
+ },
+ "dress.torture": {
+  "title": "Torture chamber furnishings",
+  "die": "d%",
+  "page": 218,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "bastinadoes"
+   },
+   {
+    "lo": 3,
+    "hi": 3,
+    "result": "bell (huge)"
+   },
+   {
+    "lo": 4,
+    "hi": 6,
+    "result": "bench"
+   },
+   {
+    "lo": 7,
+    "hi": 10,
+    "result": "boots (iron)"
+   },
+   {
+    "lo": 11,
+    "hi": 15,
+    "result": "branding irons"
+   },
+   {
+    "lo": 16,
+    "hi": 20,
+    "result": "brazier"
+   },
+   {
+    "lo": 21,
+    "hi": 22,
+    "result": "cage"
+   },
+   {
+    "lo": 23,
+    "hi": 26,
+    "result": "chains"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "chair with straps"
+   },
+   {
+    "lo": 28,
+    "hi": 28,
+    "result": "clamps"
+   },
+   {
+    "lo": 29,
+    "hi": 31,
+    "result": "cressets"
+   },
+   {
+    "lo": 32,
+    "hi": 32,
+    "result": "fetters"
+   },
+   {
+    "lo": 33,
+    "hi": 35,
+    "result": "fire pit"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "grill"
+   },
+   {
+    "lo": 37,
+    "hi": 38,
+    "result": "hooks"
+   },
+   {
+    "lo": 39,
+    "hi": 43,
+    "result": "iron maiden"
+   },
+   {
+    "lo": 44,
+    "hi": 44,
+    "result": "knives"
+   },
+   {
+    "lo": 45,
+    "hi": 45,
+    "result": "manacles"
+   },
+   {
+    "lo": 46,
+    "hi": 46,
+    "result": "oubliette (pit)"
+   },
+   {
+    "lo": 47,
+    "hi": 48,
+    "result": "oil (barrel of)"
+   },
+   {
+    "lo": 49,
+    "hi": 50,
+    "result": "pillory"
+   },
+   {
+    "lo": 51,
+    "hi": 54,
+    "result": "pincers"
+   },
+   {
+    "lo": 55,
+    "hi": 56,
+    "result": "pliers"
+   },
+   {
+    "lo": 57,
+    "hi": 58,
+    "result": "pot (huge)"
+   },
+   {
+    "lo": 59,
+    "hi": 66,
+    "result": "rack"
+   },
+   {
+    "lo": 67,
+    "hi": 68,
+    "result": "ropes"
+   },
+   {
+    "lo": 69,
+    "hi": 69,
+    "result": "stocks"
+   },
+   {
+    "lo": 70,
+    "hi": 71,
+    "result": "stool"
+   },
+   {
+    "lo": 72,
+    "hi": 75,
+    "result": "strappado"
+   },
+   {
+    "lo": 76,
+    "hi": 78,
+    "result": "straw"
+   },
+   {
+    "lo": 79,
+    "hi": 80,
+    "result": "table"
+   },
+   {
+    "lo": 81,
+    "hi": 81,
+    "result": "thongs"
+   },
+   {
+    "lo": 82,
+    "hi": 85,
+    "result": "thumb screws"
+   },
+   {
+    "lo": 86,
+    "hi": 88,
+    "result": "torches"
+   },
+   {
+    "lo": 89,
+    "hi": 90,
+    "result": "“U” rack"
+   },
+   {
+    "lo": 91,
+    "hi": 91,
+    "result": "vice"
+   },
+   {
+    "lo": 92,
+    "hi": 93,
+    "result": "well"
+   },
+   {
+    "lo": 94,
+    "hi": 96,
+    "result": "wheel"
+   },
+   {
+    "lo": 97,
+    "hi": 100,
+    "result": "whips"
+   }
+  ],
+  "note": "Select from the list; random use only to fill in."
+ },
+ "dress.magic_user": {
+  "title": "Magic-user furnishings",
+  "die": "d%",
+  "page": 218,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 3,
+    "result": "alembic"
+   },
+   {
+    "lo": 4,
+    "hi": 5,
+    "result": "balance & weights"
+   },
+   {
+    "lo": 6,
+    "hi": 9,
+    "result": "beaker"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "bellows"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "bladder"
+   },
+   {
+    "lo": 12,
+    "hi": 13,
+    "result": "bottle"
+   },
+   {
+    "lo": 14,
+    "hi": 16,
+    "result": "book"
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "bowl"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "box"
+   },
+   {
+    "lo": 19,
+    "hi": 22,
+    "result": "brazier"
+   },
+   {
+    "lo": 23,
+    "hi": 23,
+    "result": "cage"
+   },
+   {
+    "lo": 24,
+    "hi": 25,
+    "result": "caldron"
+   },
+   {
+    "lo": 26,
+    "hi": 26,
+    "result": "candle"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "candlestick"
+   },
+   {
+    "lo": 28,
+    "hi": 28,
+    "result": "carafe"
+   },
+   {
+    "lo": 29,
+    "hi": 30,
+    "result": "chalk"
+   },
+   {
+    "lo": 31,
+    "hi": 31,
+    "result": "crucible"
+   },
+   {
+    "lo": 32,
+    "hi": 32,
+    "result": "cruet"
+   },
+   {
+    "lo": 33,
+    "hi": 33,
+    "result": "crystal ball"
+   },
+   {
+    "lo": 34,
+    "hi": 34,
+    "result": "decanter"
+   },
+   {
+    "lo": 35,
+    "hi": 35,
+    "result": "desk"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "dish"
+   },
+   {
+    "lo": 37,
+    "hi": 38,
+    "result": "flask"
+   },
+   {
+    "lo": 39,
+    "hi": 39,
+    "result": "funnel"
+   },
+   {
+    "lo": 40,
+    "hi": 40,
+    "result": "furnace"
+   },
+   {
+    "lo": 41,
+    "hi": 44,
+    "result": "herbs"
+   },
+   {
+    "lo": 45,
+    "hi": 45,
+    "result": "horn"
+   },
+   {
+    "lo": 46,
+    "hi": 46,
+    "result": "hourglass"
+   },
+   {
+    "lo": 47,
+    "hi": 48,
+    "result": "jar"
+   },
+   {
+    "lo": 49,
+    "hi": 49,
+    "result": "jug"
+   },
+   {
+    "lo": 50,
+    "hi": 50,
+    "result": "kettle"
+   },
+   {
+    "lo": 51,
+    "hi": 51,
+    "result": "ladle"
+   },
+   {
+    "lo": 52,
+    "hi": 52,
+    "result": "lamp"
+   },
+   {
+    "lo": 53,
+    "hi": 53,
+    "result": "lens (concave, convex, etc.)"
+   },
+   {
+    "lo": 54,
+    "hi": 54,
+    "result": "magic circle"
+   },
+   {
+    "lo": 55,
+    "hi": 55,
+    "result": "mortar & pestle"
+   },
+   {
+    "lo": 56,
+    "hi": 56,
+    "result": "pan"
+   },
+   {
+    "lo": 57,
+    "hi": 58,
+    "result": "parchment"
+   },
+   {
+    "lo": 59,
+    "hi": 59,
+    "result": "pentacle"
+   },
+   {
+    "lo": 60,
+    "hi": 60,
+    "result": "pentagram"
+   },
+   {
+    "lo": 61,
+    "hi": 61,
+    "result": "phial"
+   },
+   {
+    "lo": 62,
+    "hi": 62,
+    "result": "pipette"
+   },
+   {
+    "lo": 63,
+    "hi": 63,
+    "result": "pot"
+   },
+   {
+    "lo": 64,
+    "hi": 64,
+    "result": "prism"
+   },
+   {
+    "lo": 65,
+    "hi": 65,
+    "result": "quill"
+   },
+   {
+    "lo": 66,
+    "hi": 68,
+    "result": "retort"
+   },
+   {
+    "lo": 69,
+    "hi": 69,
+    "result": "rod, mixing/stirring"
+   },
+   {
+    "lo": 70,
+    "hi": 71,
+    "result": "scroll"
+   },
+   {
+    "lo": 72,
+    "hi": 72,
+    "result": "scroll tube"
+   },
+   {
+    "lo": 73,
+    "hi": 73,
+    "result": "sheet"
+   },
+   {
+    "lo": 74,
+    "hi": 74,
+    "result": "skin"
+   },
+   {
+    "lo": 75,
+    "hi": 75,
+    "result": "skull"
+   },
+   {
+    "lo": 76,
+    "hi": 76,
+    "result": "spatula"
+   },
+   {
+    "lo": 77,
+    "hi": 77,
+    "result": "spoon, measuring"
+   },
+   {
+    "lo": 78,
+    "hi": 78,
+    "result": "stand"
+   },
+   {
+    "lo": 79,
+    "hi": 79,
+    "result": "stool"
+   },
+   {
+    "lo": 80,
+    "hi": 80,
+    "result": "stuffed animal"
+   },
+   {
+    "lo": 81,
+    "hi": 81,
+    "result": "tank (container)"
+   },
+   {
+    "lo": 82,
+    "hi": 82,
+    "result": "tongs"
+   },
+   {
+    "lo": 83,
+    "hi": 83,
+    "result": "tripod"
+   },
+   {
+    "lo": 84,
+    "hi": 84,
+    "result": "tube (container)"
+   },
+   {
+    "lo": 85,
+    "hi": 86,
+    "result": "tube (piping)"
+   },
+   {
+    "lo": 87,
+    "hi": 87,
+    "result": "tweezers"
+   },
+   {
+    "lo": 88,
+    "hi": 90,
+    "result": "vial"
+   },
+   {
+    "lo": 91,
+    "hi": 91,
+    "result": "waterclock"
+   },
+   {
+    "lo": 92,
+    "hi": 92,
+    "result": "wire"
+   },
+   {
+    "lo": 93,
+    "hi": 100,
+    "result": "workbench"
+   }
+  ]
+ },
+ "dress.container_contents": {
+  "title": "General description of container contents",
+  "die": "d%",
+  "page": 218,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 3,
+    "result": "ash"
+   },
+   {
+    "lo": 4,
+    "hi": 6,
+    "result": "bark"
+   },
+   {
+    "lo": 7,
+    "hi": 9,
+    "result": "bone"
+   },
+   {
+    "lo": 10,
+    "hi": 14,
+    "result": "chunks"
+   },
+   {
+    "lo": 15,
+    "hi": 17,
+    "result": "cinders"
+   },
+   {
+    "lo": 18,
+    "hi": 22,
+    "result": "crystals"
+   },
+   {
+    "lo": 23,
+    "hi": 26,
+    "result": "dust"
+   },
+   {
+    "lo": 27,
+    "hi": 28,
+    "result": "fibers"
+   },
+   {
+    "lo": 29,
+    "hi": 31,
+    "result": "gelatin"
+   },
+   {
+    "lo": 32,
+    "hi": 33,
+    "result": "globes"
+   },
+   {
+    "lo": 34,
+    "hi": 37,
+    "result": "grains"
+   },
+   {
+    "lo": 38,
+    "hi": 40,
+    "result": "greasy"
+   },
+   {
+    "lo": 41,
+    "hi": 43,
+    "result": "husks"
+   },
+   {
+    "lo": 44,
+    "hi": 48,
+    "result": "leaves"
+   },
+   {
+    "lo": 49,
+    "hi": 56,
+    "result": "liquid"
+   },
+   {
+    "lo": 57,
+    "hi": 58,
+    "result": "lump(s)"
+   },
+   {
+    "lo": 59,
+    "hi": 61,
+    "result": "oily"
+   },
+   {
+    "lo": 62,
+    "hi": 65,
+    "result": "paste"
+   },
+   {
+    "lo": 66,
+    "hi": 68,
+    "result": "pellets"
+   },
+   {
+    "lo": 69,
+    "hi": 81,
+    "result": "powder"
+   },
+   {
+    "lo": 82,
+    "hi": 83,
+    "result": "semi-liquid"
+   },
+   {
+    "lo": 84,
+    "hi": 85,
+    "result": "skin/hide"
+   },
+   {
+    "lo": 86,
+    "hi": 87,
+    "result": "splinters"
+   },
+   {
+    "lo": 88,
+    "hi": 89,
+    "result": "stalks"
+   },
+   {
+    "lo": 90,
+    "hi": 92,
+    "result": "strands"
+   },
+   {
+    "lo": 93,
+    "hi": 95,
+    "result": "strips"
+   },
+   {
+    "lo": 96,
+    "hi": 100,
+    "result": "viscous"
+   }
+  ],
+  "note": "Direct selection; random only for adding items and odd situations."
+ },
+ "dress.utensils": {
+  "title": "Miscellaneous utensils and personal items",
+  "die": "d%",
+  "page": 219,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 1,
+    "result": "awl"
+   },
+   {
+    "lo": 2,
+    "hi": 2,
+    "result": "bandages"
+   },
+   {
+    "lo": 3,
+    "hi": 3,
+    "result": "basin"
+   },
+   {
+    "lo": 4,
+    "hi": 5,
+    "result": "basket"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "beater"
+   },
+   {
+    "lo": 7,
+    "hi": 7,
+    "result": "book"
+   },
+   {
+    "lo": 8,
+    "hi": 9,
+    "result": "bottle"
+   },
+   {
+    "lo": 10,
+    "hi": 10,
+    "result": "bowl"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "box (small)"
+   },
+   {
+    "lo": 12,
+    "hi": 13,
+    "result": "brush"
+   },
+   {
+    "lo": 14,
+    "hi": 14,
+    "result": "candle"
+   },
+   {
+    "lo": 15,
+    "hi": 15,
+    "result": "candle snuffer"
+   },
+   {
+    "lo": 16,
+    "hi": 16,
+    "result": "candlestick"
+   },
+   {
+    "lo": 17,
+    "hi": 17,
+    "result": "cane (walking stick)"
+   },
+   {
+    "lo": 18,
+    "hi": 18,
+    "result": "case"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "casket (small)"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "chopper"
+   },
+   {
+    "lo": 21,
+    "hi": 21,
+    "result": "coffer"
+   },
+   {
+    "lo": 22,
+    "hi": 22,
+    "result": "cologne"
+   },
+   {
+    "lo": 23,
+    "hi": 23,
+    "result": "comb"
+   },
+   {
+    "lo": 24,
+    "hi": 24,
+    "result": "cup"
+   },
+   {
+    "lo": 25,
+    "hi": 25,
+    "result": "decanter"
+   },
+   {
+    "lo": 26,
+    "hi": 26,
+    "result": "dipper"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "dish"
+   },
+   {
+    "lo": 28,
+    "hi": 28,
+    "result": "earspoon"
+   },
+   {
+    "lo": 29,
+    "hi": 29,
+    "result": "ewer"
+   },
+   {
+    "lo": 30,
+    "hi": 30,
+    "result": "flagon"
+   },
+   {
+    "lo": 31,
+    "hi": 31,
+    "result": "flask"
+   },
+   {
+    "lo": 32,
+    "hi": 32,
+    "result": "food"
+   },
+   {
+    "lo": 33,
+    "hi": 33,
+    "result": "fork"
+   },
+   {
+    "lo": 34,
+    "hi": 34,
+    "result": "grater"
+   },
+   {
+    "lo": 35,
+    "hi": 35,
+    "result": "grinder"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "hourglass"
+   },
+   {
+    "lo": 37,
+    "hi": 37,
+    "result": "jack (container)"
+   },
+   {
+    "lo": 38,
+    "hi": 38,
+    "result": "jar"
+   },
+   {
+    "lo": 39,
+    "hi": 39,
+    "result": "jug"
+   },
+   {
+    "lo": 40,
+    "hi": 40,
+    "result": "kettle"
+   },
+   {
+    "lo": 41,
+    "hi": 41,
+    "result": "knife"
+   },
+   {
+    "lo": 42,
+    "hi": 42,
+    "result": "knucklebones"
+   },
+   {
+    "lo": 43,
+    "hi": 43,
+    "result": "ladle"
+   },
+   {
+    "lo": 44,
+    "hi": 45,
+    "result": "lamp/lantern"
+   },
+   {
+    "lo": 46,
+    "hi": 46,
+    "result": "masher"
+   },
+   {
+    "lo": 47,
+    "hi": 47,
+    "result": "mirror"
+   },
+   {
+    "lo": 48,
+    "hi": 48,
+    "result": "mug"
+   },
+   {
+    "lo": 49,
+    "hi": 49,
+    "result": "needle(s)"
+   },
+   {
+    "lo": 50,
+    "hi": 50,
+    "result": "oil, cooking (or fuel)"
+   },
+   {
+    "lo": 51,
+    "hi": 51,
+    "result": "oil fuel"
+   },
+   {
+    "lo": 52,
+    "hi": 52,
+    "result": "oil, scented"
+   },
+   {
+    "lo": 53,
+    "hi": 53,
+    "result": "pan"
+   },
+   {
+    "lo": 54,
+    "hi": 54,
+    "result": "parchment"
+   },
+   {
+    "lo": 55,
+    "hi": 55,
+    "result": "pitcher"
+   },
+   {
+    "lo": 56,
+    "hi": 56,
+    "result": "pipe, musical"
+   },
+   {
+    "lo": 57,
+    "hi": 57,
+    "result": "pipe, smoking"
+   },
+   {
+    "lo": 58,
+    "hi": 58,
+    "result": "plate"
+   },
+   {
+    "lo": 59,
+    "hi": 59,
+    "result": "platter"
+   },
+   {
+    "lo": 60,
+    "hi": 60,
+    "result": "pot"
+   },
+   {
+    "lo": 61,
+    "hi": 61,
+    "result": "pouch"
+   },
+   {
+    "lo": 62,
+    "hi": 62,
+    "result": "puff"
+   },
+   {
+    "lo": 63,
+    "hi": 63,
+    "result": "quill"
+   },
+   {
+    "lo": 64,
+    "hi": 64,
+    "result": "razor"
+   },
+   {
+    "lo": 65,
+    "hi": 65,
+    "result": "rope"
+   },
+   {
+    "lo": 66,
+    "hi": 66,
+    "result": "salve"
+   },
+   {
+    "lo": 67,
+    "hi": 67,
+    "result": "saucer"
+   },
+   {
+    "lo": 68,
+    "hi": 68,
+    "result": "scraper"
+   },
+   {
+    "lo": 69,
+    "hi": 69,
+    "result": "scroll"
+   },
+   {
+    "lo": 70,
+    "hi": 70,
+    "result": "shaker"
+   },
+   {
+    "lo": 71,
+    "hi": 71,
+    "result": "sifter"
+   },
+   {
+    "lo": 72,
+    "hi": 72,
+    "result": "soap"
+   },
+   {
+    "lo": 73,
+    "hi": 73,
+    "result": "spigot"
+   },
+   {
+    "lo": 74,
+    "hi": 74,
+    "result": "spoon"
+   },
+   {
+    "lo": 75,
+    "hi": 75,
+    "result": "stopper"
+   },
+   {
+    "lo": 76,
+    "hi": 76,
+    "result": "statuette/figurine"
+   },
+   {
+    "lo": 77,
+    "hi": 77,
+    "result": "strainer"
+   },
+   {
+    "lo": 78,
+    "hi": 78,
+    "result": "tankard"
+   },
+   {
+    "lo": 79,
+    "hi": 79,
+    "result": "thongs"
+   },
+   {
+    "lo": 80,
+    "hi": 80,
+    "result": "thread"
+   },
+   {
+    "lo": 81,
+    "hi": 84,
+    "result": "tinderbox (with flint & steel)"
+   },
+   {
+    "lo": 85,
+    "hi": 86,
+    "result": "towel"
+   },
+   {
+    "lo": 87,
+    "hi": 87,
+    "result": "tray"
+   },
+   {
+    "lo": 88,
+    "hi": 88,
+    "result": "trivet"
+   },
+   {
+    "lo": 89,
+    "hi": 89,
+    "result": "tureen"
+   },
+   {
+    "lo": 90,
+    "hi": 91,
+    "result": "twine"
+   },
+   {
+    "lo": 92,
+    "hi": 92,
+    "result": "unguent"
+   },
+   {
+    "lo": 93,
+    "hi": 93,
+    "result": "vase"
+   },
+   {
+    "lo": 94,
+    "hi": 94,
+    "result": "vial"
+   },
+   {
+    "lo": 95,
+    "hi": 95,
+    "result": "wallet"
+   },
+   {
+    "lo": 96,
+    "hi": 96,
+    "result": "washcloth"
+   },
+   {
+    "lo": 97,
+    "hi": 97,
+    "result": "whetstone"
+   },
+   {
+    "lo": 98,
+    "hi": 98,
+    "result": "wig"
+   },
+   {
+    "lo": 99,
+    "hi": 99,
+    "result": "wool"
+   },
+   {
+    "lo": 100,
+    "hi": 100,
+    "result": "yarn"
+   }
+  ],
+  "note": "Select; random use only to fill in after selection."
+ },
+ "dress.clothing": {
+  "title": "Clothing and footwear",
+  "die": "d%",
+  "page": 219,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "apron"
+   },
+   {
+    "lo": 3,
+    "hi": 4,
+    "result": "belt"
+   },
+   {
+    "lo": 5,
+    "hi": 5,
+    "result": "blouse"
+   },
+   {
+    "lo": 6,
+    "hi": 8,
+    "result": "boots"
+   },
+   {
+    "lo": 9,
+    "hi": 9,
+    "result": "buskins"
+   },
+   {
+    "lo": 10,
+    "hi": 11,
+    "result": "cap"
+   },
+   {
+    "lo": 12,
+    "hi": 13,
+    "result": "cape"
+   },
+   {
+    "lo": 14,
+    "hi": 16,
+    "result": "cloak"
+   },
+   {
+    "lo": 17,
+    "hi": 18,
+    "result": "coat"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "coif"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "doublet"
+   },
+   {
+    "lo": 21,
+    "hi": 22,
+    "result": "dress"
+   },
+   {
+    "lo": 23,
+    "hi": 24,
+    "result": "frock/pinafore"
+   },
+   {
+    "lo": 25,
+    "hi": 26,
+    "result": "gauntlets"
+   },
+   {
+    "lo": 27,
+    "hi": 28,
+    "result": "girdle"
+   },
+   {
+    "lo": 29,
+    "hi": 29,
+    "result": "gloves"
+   },
+   {
+    "lo": 30,
+    "hi": 31,
+    "result": "gown"
+   },
+   {
+    "lo": 32,
+    "hi": 34,
+    "result": "hat"
+   },
+   {
+    "lo": 35,
+    "hi": 35,
+    "result": "habit"
+   },
+   {
+    "lo": 36,
+    "hi": 39,
+    "result": "hood"
+   },
+   {
+    "lo": 40,
+    "hi": 41,
+    "result": "hose"
+   },
+   {
+    "lo": 42,
+    "hi": 43,
+    "result": "jerkin"
+   },
+   {
+    "lo": 44,
+    "hi": 44,
+    "result": "jupon"
+   },
+   {
+    "lo": 45,
+    "hi": 46,
+    "result": "kerchief"
+   },
+   {
+    "lo": 47,
+    "hi": 48,
+    "result": "kirtle"
+   },
+   {
+    "lo": 49,
+    "hi": 50,
+    "result": "leggings"
+   },
+   {
+    "lo": 51,
+    "hi": 54,
+    "result": "linen (drawers)"
+   },
+   {
+    "lo": 55,
+    "hi": 58,
+    "result": "linen (undershirt)"
+   },
+   {
+    "lo": 59,
+    "hi": 59,
+    "result": "mantle"
+   },
+   {
+    "lo": 60,
+    "hi": 60,
+    "result": "pantaloons"
+   },
+   {
+    "lo": 61,
+    "hi": 62,
+    "result": "petticoat"
+   },
+   {
+    "lo": 63,
+    "hi": 66,
+    "result": "pouch/purse"
+   },
+   {
+    "lo": 67,
+    "hi": 70,
+    "result": "robe"
+   },
+   {
+    "lo": 71,
+    "hi": 74,
+    "result": "sandals"
+   },
+   {
+    "lo": 75,
+    "hi": 76,
+    "result": "scarf"
+   },
+   {
+    "lo": 77,
+    "hi": 77,
+    "result": "shawl"
+   },
+   {
+    "lo": 78,
+    "hi": 79,
+    "result": "shift"
+   },
+   {
+    "lo": 80,
+    "hi": 83,
+    "result": "slippers"
+   },
+   {
+    "lo": 84,
+    "hi": 86,
+    "result": "smock"
+   },
+   {
+    "lo": 87,
+    "hi": 89,
+    "result": "stockings"
+   },
+   {
+    "lo": 90,
+    "hi": 90,
+    "result": "surcoat"
+   },
+   {
+    "lo": 91,
+    "hi": 91,
+    "result": "toga"
+   },
+   {
+    "lo": 92,
+    "hi": 94,
+    "result": "trousers"
+   },
+   {
+    "lo": 95,
+    "hi": 96,
+    "result": "tunic"
+   },
+   {
+    "lo": 97,
+    "hi": 97,
+    "result": "veil"
+   },
+   {
+    "lo": 98,
+    "hi": 98,
+    "result": "vest"
+   },
+   {
+    "lo": 99,
+    "hi": 99,
+    "result": "wallet"
+   },
+   {
+    "lo": 100,
+    "hi": 100,
+    "result": "wrapper"
+   }
+  ],
+  "note": "Select for wardrobe items; random only to round out or find an odd article."
+ },
+ "dress.jewelry": {
+  "title": "Jewelry and items typically bejewelled",
+  "die": "d%",
+  "page": 219,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "anklet"
+   },
+   {
+    "lo": 3,
+    "hi": 6,
+    "result": "arm band"
+   },
+   {
+    "lo": 7,
+    "hi": 9,
+    "result": "belt"
+   },
+   {
+    "lo": 10,
+    "hi": 12,
+    "result": "box (small)"
+   },
+   {
+    "lo": 13,
+    "hi": 16,
+    "result": "bracelet"
+   },
+   {
+    "lo": 17,
+    "hi": 19,
+    "result": "brooch"
+   },
+   {
+    "lo": 20,
+    "hi": 21,
+    "result": "buckle"
+   },
+   {
+    "lo": 22,
+    "hi": 25,
+    "result": "chain"
+   },
+   {
+    "lo": 26,
+    "hi": 26,
+    "result": "chalice"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "choker"
+   },
+   {
+    "lo": 28,
+    "hi": 30,
+    "result": "clasp"
+   },
+   {
+    "lo": 31,
+    "hi": 32,
+    "result": "coffer"
+   },
+   {
+    "lo": 33,
+    "hi": 33,
+    "result": "collar"
+   },
+   {
+    "lo": 34,
+    "hi": 35,
+    "result": "comb"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "coronet"
+   },
+   {
+    "lo": 37,
+    "hi": 37,
+    "result": "crown"
+   },
+   {
+    "lo": 38,
+    "hi": 39,
+    "result": "decanter"
+   },
+   {
+    "lo": 40,
+    "hi": 40,
+    "result": "diadem"
+   },
+   {
+    "lo": 41,
+    "hi": 45,
+    "result": "earring"
+   },
+   {
+    "lo": 46,
+    "hi": 47,
+    "result": "fob"
+   },
+   {
+    "lo": 48,
+    "hi": 52,
+    "result": "goblet"
+   },
+   {
+    "lo": 53,
+    "hi": 54,
+    "result": "headband (fillet)"
+   },
+   {
+    "lo": 55,
+    "hi": 57,
+    "result": "idol"
+   },
+   {
+    "lo": 58,
+    "hi": 59,
+    "result": "locket"
+   },
+   {
+    "lo": 60,
+    "hi": 62,
+    "result": "medal"
+   },
+   {
+    "lo": 63,
+    "hi": 68,
+    "result": "medallion"
+   },
+   {
+    "lo": 69,
+    "hi": 75,
+    "result": "necklace"
+   },
+   {
+    "lo": 76,
+    "hi": 78,
+    "result": "pendant"
+   },
+   {
+    "lo": 79,
+    "hi": 83,
+    "result": "pin"
+   },
+   {
+    "lo": 84,
+    "hi": 84,
+    "result": "orb"
+   },
+   {
+    "lo": 85,
+    "hi": 93,
+    "result": "ring"
+   },
+   {
+    "lo": 94,
+    "hi": 94,
+    "result": "sceptre"
+   },
+   {
+    "lo": 95,
+    "hi": 96,
+    "result": "seal"
+   },
+   {
+    "lo": 97,
+    "hi": 99,
+    "result": "statuette"
+   },
+   {
+    "lo": 100,
+    "hi": 100,
+    "result": "tiara"
+   }
+  ],
+  "note": "Use to select jewelry, or to identify treasure items when jewelry is indicated."
+ },
+ "dress.food": {
+  "title": "Food and drink",
+  "die": "d%",
+  "page": 219,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 2,
+    "result": "ale"
+   },
+   {
+    "lo": 3,
+    "hi": 3,
+    "result": "apricots"
+   },
+   {
+    "lo": 4,
+    "hi": 5,
+    "result": "apples"
+   },
+   {
+    "lo": 6,
+    "hi": 6,
+    "result": "beans"
+   },
+   {
+    "lo": 7,
+    "hi": 10,
+    "result": "beer"
+   },
+   {
+    "lo": 11,
+    "hi": 11,
+    "result": "berries"
+   },
+   {
+    "lo": 12,
+    "hi": 12,
+    "result": "biscuits"
+   },
+   {
+    "lo": 13,
+    "hi": 13,
+    "result": "brandy"
+   },
+   {
+    "lo": 14,
+    "hi": 18,
+    "result": "bread"
+   },
+   {
+    "lo": 19,
+    "hi": 19,
+    "result": "broth"
+   },
+   {
+    "lo": 20,
+    "hi": 20,
+    "result": "butter"
+   },
+   {
+    "lo": 21,
+    "hi": 21,
+    "result": "cakes"
+   },
+   {
+    "lo": 22,
+    "hi": 24,
+    "result": "cheese",
+    "foot": "*"
+   },
+   {
+    "lo": 25,
+    "hi": 25,
+    "result": "cookies"
+   },
+   {
+    "lo": 26,
+    "hi": 26,
+    "result": "eggs"
+   },
+   {
+    "lo": 27,
+    "hi": 27,
+    "result": "fish",
+    "foot": "*"
+   },
+   {
+    "lo": 28,
+    "hi": 28,
+    "result": "fish, shell",
+    "foot": "*"
+   },
+   {
+    "lo": 29,
+    "hi": 30,
+    "result": "fowl",
+    "foot": "*"
+   },
+   {
+    "lo": 31,
+    "hi": 31,
+    "result": "grapes"
+   },
+   {
+    "lo": 32,
+    "hi": 32,
+    "result": "greens",
+    "foot": "*"
+   },
+   {
+    "lo": 33,
+    "hi": 33,
+    "result": "gruel"
+   },
+   {
+    "lo": 34,
+    "hi": 34,
+    "result": "honey"
+   },
+   {
+    "lo": 35,
+    "hi": 35,
+    "result": "jam"
+   },
+   {
+    "lo": 36,
+    "hi": 36,
+    "result": "jelly"
+   },
+   {
+    "lo": 37,
+    "hi": 37,
+    "result": "leeks"
+   },
+   {
+    "lo": 38,
+    "hi": 38,
+    "result": "lentils"
+   },
+   {
+    "lo": 39,
+    "hi": 42,
+    "result": "mead"
+   },
+   {
+    "lo": 43,
+    "hi": 46,
+    "result": "meal (grain)"
+   },
+   {
+    "lo": 47,
+    "hi": 56,
+    "result": "meat",
+    "foot": "*"
+   },
+   {
+    "lo": 57,
+    "hi": 57,
+    "result": "milk"
+   },
+   {
+    "lo": 58,
+    "hi": 58,
+    "result": "muffins"
+   },
+   {
+    "lo": 59,
+    "hi": 59,
+    "result": "mushrooms"
+   },
+   {
+    "lo": 60,
+    "hi": 62,
+    "result": "nuts",
+    "foot": "*"
+   },
+   {
+    "lo": 63,
+    "hi": 64,
+    "result": "onions"
+   },
+   {
+    "lo": 65,
+    "hi": 65,
+    "result": "pastries"
+   },
+   {
+    "lo": 66,
+    "hi": 66,
+    "result": "peaches"
+   },
+   {
+    "lo": 67,
+    "hi": 67,
+    "result": "pears"
+   },
+   {
+    "lo": 68,
+    "hi": 68,
+    "result": "peas"
+   },
+   {
+    "lo": 69,
+    "hi": 69,
+    "result": "pickles"
+   },
+   {
+    "lo": 70,
+    "hi": 70,
+    "result": "pie"
+   },
+   {
+    "lo": 71,
+    "hi": 71,
+    "result": "plums"
+   },
+   {
+    "lo": 72,
+    "hi": 74,
+    "result": "porridge"
+   },
+   {
+    "lo": 75,
+    "hi": 75,
+    "result": "prunes"
+   },
+   {
+    "lo": 76,
+    "hi": 76,
+    "result": "pudding"
+   },
+   {
+    "lo": 77,
+    "hi": 77,
+    "result": "raisins"
+   },
+   {
+    "lo": 78,
+    "hi": 80,
+    "result": "soup"
+   },
+   {
+    "lo": 81,
+    "hi": 82,
+    "result": "stew"
+   },
+   {
+    "lo": 83,
+    "hi": 83,
+    "result": "sweetmeats"
+   },
+   {
+    "lo": 84,
+    "hi": 87,
+    "result": "tea"
+   },
+   {
+    "lo": 88,
+    "hi": 89,
+    "result": "tubers/roots",
+    "foot": "*"
+   },
+   {
+    "lo": 90,
+    "hi": 95,
+    "result": "water"
+   },
+   {
+    "lo": 96,
+    "hi": 100,
+    "result": "wine"
+   }
+  ],
+  "note": "Use for stocking kitchens, store rooms etc.; random only to round out.",
+  "footnotes": {
+   "*": {
+    "note": "varieties omitted by the book; the DM enumerates them",
+    "rule": {
+     "dm_choice": true
+    }
+   }
+  }
+ },
+ "dress.condiments": {
+  "title": "Condiments and seasonings",
+  "die": "d%",
+  "page": 219,
+  "entries": [
+   {
+    "lo": 1,
+    "hi": 15,
+    "result": "garlic"
+   },
+   {
+    "lo": 16,
+    "hi": 50,
+    "result": "herbs",
+    "foot": "**"
+   },
+   {
+    "lo": 51,
+    "hi": 55,
+    "result": "mustard"
+   },
+   {
+    "lo": 56,
+    "hi": 58,
+    "result": "pepper"
+   },
+   {
+    "lo": 59,
+    "hi": 85,
+    "result": "salt"
+   },
+   {
+    "lo": 86,
+    "hi": 100,
+    "result": "vinegar"
+   }
+  ],
+  "footnotes": {
+   "**": {
+    "note": "herbs: use the herb list in Appendix J (DMG p.220)",
+    "rule": {
+     "see": "DMG Appendix J, p.220"
+    }
+   }
+  }
+ },
+ "H.features": {
+  "title": "Tricks: features (Appendix H)",
+  "kind": "list",
+  "page": 216,
+  "items": [
+   "ALTAR",
+   "ARCH",
+   "CEILING",
+   "CONTAINER (barrel, jar, vase, etc.)",
+   "DOME",
+   "DOOR",
+   "DOOR, SECRET",
+   "FIRE",
+   "FIREPLACE",
+   "FORCE FIELD",
+   "FOUNTAIN",
+   "FRESCO, MOSAIC, OR PAINTING",
+   "FURNISHINGS",
+   "IDOL",
+   "ILLUSION",
+   "MACHINE",
+   "MONSTER",
+   "PASSAGE",
+   "PEDESTAL",
+   "PILLAR OR COLUMN",
+   "PIT",
+   "POOL",
+   "ROOM",
+   "STAIRWAY",
+   "STATUE",
+   "TAPESTRY",
+   "VEGETATION",
+   "WALL",
+   "WELL"
+  ],
+  "note": "Pick a feature, then add one or more attributes. No die in the book."
+ },
+ "H.attributes": {
+  "title": "Tricks: attributes (Appendix H)",
+  "kind": "list",
+  "page": 216,
+  "items": [
+   {
+    "name": "AGES",
+    "options": []
+   },
+   {
+    "name": "ANIMATED",
+    "options": []
+   },
+   {
+    "name": "ANTI-MAGIC",
+    "options": []
+   },
+   {
+    "name": "APPEARING/DISAPPEARING",
+    "options": []
+   },
+   {
+    "name": "ASKS",
+    "options": []
+   },
+   {
+    "name": "ATTACKS",
+    "options": []
+   },
+   {
+    "name": "CHANGES",
+    "options": [
+     "ALIGNMENT",
+     "ATTRIBUTE",
+     "CLASS",
+     "MINDS FROM BODY TO BODY",
+     "SEX"
+    ]
+   },
+   {
+    "name": "COMBINATION",
+    "options": []
+   },
+   {
+    "name": "COLLAPSING",
+    "options": []
+   },
+   {
+    "name": "DIRECTS",
+    "options": []
+   },
+   {
+    "name": "DISINTEGRATES",
+    "options": []
+   },
+   {
+    "name": "DISTORTED",
+    "options": [
+     "WIDTH/LENGTH",
+     "HEIGHT/DEPTH"
+    ]
+   },
+   {
+    "name": "ENLARGES/REDUCES",
+    "options": []
+   },
+   {
+    "name": "ENRAGES",
+    "options": []
+   },
+   {
+    "name": "ELECTRICAL SHOCK",
+    "options": [
+     "IF METALLIC",
+     "MAGICAL"
+    ]
+   },
+   {
+    "name": "FALSE",
+    "options": []
+   },
+   {
+    "name": "FLESH TO STONE",
+    "options": []
+   },
+   {
+    "name": "FRUIT",
+    "options": []
+   },
+   {
+    "name": "GASEOUS",
+    "options": []
+   },
+   {
+    "name": "GEASES",
+    "options": []
+   },
+   {
+    "name": "GRAVITY",
+    "options": [
+     "GREATER",
+     "LESSER",
+     "NIL",
+     "VARYING"
+    ]
+   },
+   {
+    "name": "GREED-PRODUCING",
+    "options": []
+   },
+   {
+    "name": "INTELLIGENT",
+    "options": []
+   },
+   {
+    "name": "INVISIBLE",
+    "options": []
+   },
+   {
+    "name": "MOVES/ROLLS",
+    "options": []
+   },
+   {
+    "name": "ONE-WAY",
+    "options": []
+   },
+   {
+    "name": "PIVOTS TWO POSSIBLE WAYS",
+    "options": []
+   },
+   {
+    "name": "POINTS",
+    "options": []
+   },
+   {
+    "name": "POISON",
+    "options": []
+   },
+   {
+    "name": "POLYMORPHING",
+    "options": []
+   },
+   {
+    "name": "RANDOMLY ACTS",
+    "options": []
+   },
+   {
+    "name": "RELEASES",
+    "options": [
+     "COINS",
+     "COUNTERFEIT",
+     "GEMS/JEWELRY",
+     "MAGIC ITEM",
+     "MAP"
+    ]
+   },
+   {
+    "name": "RESISTING",
+    "options": [
+     "GENERAL",
+     "SPECIFIC"
+    ]
+   },
+   {
+    "name": "RISING/SINKING",
+    "options": []
+   },
+   {
+    "name": "SUGGESTS",
+    "options": []
+   },
+   {
+    "name": "SUSPENDS ANIMATION",
+    "options": []
+   },
+   {
+    "name": "TAKES/STEALS",
+    "options": []
+   },
+   {
+    "name": "TALKS",
+    "options": [
+     "INTELLIGENTLY/NORMALLY",
+     "NONSENSE",
+     "POETRY & RHYMES",
+     "SINGING",
+     "SPELL CASTING",
+     "YELLS/SCREAMS"
+    ]
+   },
+   {
+    "name": "SHIFTING",
+    "options": []
+   },
+   {
+    "name": "SHOOTS",
+    "options": []
+   },
+   {
+    "name": "SLIDING",
+    "options": []
+   },
+   {
+    "name": "SLOPING",
+    "options": []
+   },
+   {
+    "name": "SPINNING",
+    "options": []
+   },
+   {
+    "name": "SYMBIOTIC",
+    "options": []
+   },
+   {
+    "name": "TELEPORTS",
+    "options": []
+   },
+   {
+    "name": "WISH FULFILLMENT",
+    "options": []
+   },
+   {
+    "name": "WISH FULFILLMENT, REVERSAL",
+    "options": []
+   }
+  ],
+  "note": "Each item has optional sub-options (name, options[]). Combine as desired; no die in the book."
+ }
+}

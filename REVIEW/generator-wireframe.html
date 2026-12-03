@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dungeon Mapper 1e: Appendix A generator, wireframe</title>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;margin:0;background:#f3f3f3;color:#111}
+main{max-width:1180px;margin:0 auto;padding:24px}
+h1{font:600 22px 'Courier New',monospace;margin:0 0 4px}h2{margin:32px 0 8px;font-size:17px}
+.sub{color:#555;margin:0 0 16px}
+table.j{border-collapse:collapse;width:100%;background:#fff}
+.j th,.j td{border:1px solid #bbb;padding:6px 8px;vertical-align:top;text-align:left}.j th{background:#e6e6e6}
+.wrap{overflow-x:auto}.screen{min-width:1100px;position:relative;height:520px;background:#1b1f27;border:2px solid #111;border-radius:6px;overflow:hidden;margin-top:8px;font-family:'Courier New',monospace;color:#ddd}
+.tools{position:absolute;left:8px;top:60px;width:34px;bottom:60px;background:#2a303b;border-radius:6px}
+.title{position:absolute;left:8px;top:8px;background:#2a303b;padding:6px 10px;border-radius:6px;font-size:13px}
+.top{position:absolute;right:8px;top:8px;background:#2a303b;padding:6px 10px;border-radius:6px;font-size:12px}
+.top b{background:#c9a227;color:#000;padding:1px 6px;border-radius:3px}
+.map{position:absolute;left:56px;top:56px;right:330px;bottom:12px;border:2px solid #555;background:#000}
+.r{position:absolute;background:#fff;color:#000;font-size:11px;display:flex;align-items:center;justify-content:center}
+.open{outline:2px dashed #c9a227;outline-offset:2px}
+.panel{position:absolute;right:8px;top:56px;width:310px;bottom:12px;background:#2a303b;border-radius:6px;padding:10px;font-size:12px;overflow:hidden}
+.tabs{display:flex;gap:4px;margin-bottom:8px}.tabs span{flex:1;text-align:center;padding:4px;border-bottom:2px solid #444;color:#999}
+.tabs .on{color:#fff;border-color:#c9a227}
+.row{display:flex;justify-content:space-between;align-items:center;margin:5px 0}
+.f{background:#1b1f27;border:1px solid #555;padding:2px 6px;border-radius:3px;min-width:90px;text-align:right}
+.btn{display:inline-block;background:#3c4554;padding:5px 9px;border-radius:4px;margin:3px 3px 0 0}
+.btn.p{background:#c9a227;color:#000;font-weight:700}
+.log{background:#1b1f27;border:1px solid #444;padding:6px;margin-top:8px;height:150px;overflow:hidden;font-size:11px;line-height:1.5}
+.log .now{color:#c9a227}
+.sec{color:#999;margin-top:10px;border-top:1px solid #444;padding-top:6px}
+.warn{color:#e88}
+.note{position:absolute;background:#fff59d;color:#000;font:12px/1.35 system-ui,sans-serif;padding:6px 8px;border:1px solid #c9b200;max-width:210px;box-shadow:2px 2px 0 #0003}
+ol.q li{margin:6px 0}
+</style></head><body><main>
+<h1>Dungeon Mapper 1e: Appendix A generator</h1>
+<p class="sub">Wireframe for TB, 3 Dec 2026. Grey boxes only: layout and flow, not the final look. Yellow notes explain. Tables: DMG App. A, G, H, I (built from our DMG text); monsters from App. C (Encounter Roller data).</p>
+
+<h2>Who uses it, and when</h2>
+<table class="j">
+<tr><th></th><th>Before</th><th>During</th><th>After</th></tr>
+<tr><td><b>DM at home</b> (main user)</td><td>Opens the mapper, sets dungeon level and sheet size, picks a start area or rolls one.</td><td>Rolls step by step and watches the map grow, or presses Run to fill the level. Picks which open passage to follow next. Undo takes back a roll.</td><td>Tidies the map with the normal tools. Reads and edits the room key. Exports PNG, JSON and the key as text.</td></tr>
+<tr><td><b>TB for the lairs book</b></td><td>Same, with a smaller sheet (200' x 160' page, 300' x 200' spread).</td><td>Same. Every roll lands in the log.</td><td>Saves JSON (map), copies the roll log and key into the lair folder. The book's edit pass happens outside the app.</td></tr>
+</table>
+
+<h2>Screen 1: set up</h2>
+<div class="screen">
+ <div class="title">DUNGEON MAPPER 1E <small>v1.8</small></div>
+ <div class="top">&#9881; ? &#8630; &#8631; &#128190; &#8681; &#8679; <b>&#127922;</b></div>
+ <div class="tools"></div>
+ <div class="map"></div>
+ <div class="panel">
+  <div class="tabs"><span>LAYERS</span><span>LEVELS</span><span class="on">GENERATE</span></div>
+  <div class="row">Dungeon level<span class="f">1 &#9662;</span></div>
+  <div class="row">Sheet (from map settings)<span class="f">420' x 540'</span></div>
+  <div class="row">Start area (DMG p.169)<span class="f">Roll d6 &#9662;</span></div>
+  <div class="row">Stock rooms (V.F to V.J)<span class="f">&#9745;</span></div>
+  <div class="row">Dressing (App. I)<span class="f">&#9745;</span></div>
+  <div class="row">Rooms or caves<span class="f">Rooms (V) &#9662;</span></div>
+  <div class="row">Stop after rooms<span class="f">no limit</span></div>
+  <div class="row">Seed (repeatable)<span class="f">random</span></div>
+  <div class="sec">Map is not empty: generate on a NEW LEVEL so nothing is overwritten.</div>
+  <div style="margin-top:10px"><span class="btn p">Start</span></div>
+ </div>
+ <div class="note" style="left:470px;top:70px">Dice button in the top bar opens the GENERATE tab. Same panel as Layers and Levels: no new window.</div>
+ <div class="note" style="left:470px;top:300px">Generation always goes onto a new level, so a hand-drawn map is never touched. Sheet size comes from the existing map settings.</div>
+ <div class="note" style="left:120px;top:250px">"Rooms or caves": Caves swaps every room result for Table VIII (DMG p.172: caves and caverns in place of rooms), with pools and lakes, and draws rough tunnels.</div>
+ <div class="note" style="left:120px;top:400px">"Stop after rooms" is for book pages. Off by default (RAW has no cap).</div>
+</div>
+
+<h2>Screen 2: rolling</h2>
+<div class="screen">
+ <div class="title">DUNGEON MAPPER 1E</div>
+ <div class="top">&#9881; ? &#8630; &#8631; &#128190; &#8681; &#8679; <b>&#127922;</b></div>
+ <div class="tools"></div>
+ <div class="map">
+  <div class="r" style="left:300px;top:200px;width:60px;height:60px">1</div>
+  <div class="r" style="left:360px;top:222px;width:90px;height:16px"></div>
+  <div class="r" style="left:450px;top:190px;width:80px;height:100px">2</div>
+  <div class="r open" style="left:322px;top:120px;width:16px;height:80px"></div>
+  <div class="r open" style="left:530px;top:232px;width:60px;height:16px"></div>
+ </div>
+ <div class="panel">
+  <div class="tabs"><span>LAYERS</span><span>LEVELS</span><span class="on">GENERATE</span></div>
+  <div class="row">Following<span class="f">passage east of 2 &#9662;</span></div>
+  <div><span class="btn p">Roll next</span><span class="btn">Run x10</span><span class="btn">Run to end</span><span class="btn">Undo roll</span></div>
+  <div class="log">
+   Table I d20:6 side passage<br>Table III d20:2 left 90&deg;, 10'<br>Table I d20:15 chamber<br>Table V d20:11 30' x 50'<br>V.C d20:7 2 exits<br>V.F d20:14 monster only<br>&nbsp; App. C lvl 1 d20:3 &rarr; I, d100:41 &rarr; 4 kobolds<br><span class="now">Table I d20:? (next: 60' east)</span>
+  </div>
+  <div class="sec">Open passages: 2 (dashed on the map). Click one to follow it.</div>
+  <div class="sec warn">Discretion (DMG p.169): 40' x 60' did not fit, rerolled size. Logged.</div>
+ </div>
+ <div class="note" style="left:70px;top:70px">Open passage ends are dashed. Click one, or pick it in "Following".</div>
+ <div class="note" style="left:70px;top:420px">Each roll draws as it lands: rooms on Rooms &amp; Corridors, doors on Features, numbers on Text. Undo uses the app's own undo.</div>
+ <div class="note" style="left:620px;top:420px">Misfits follow DMG p.169: reroll or a smaller room, never clipped. The log says so.</div>
+</div>
+
+<h2>Screen 3: done, room key</h2>
+<div class="screen">
+ <div class="title">DUNGEON MAPPER 1E</div>
+ <div class="top">&#9881; ? &#8630; &#8631; &#128190; &#8681; &#8679; <b>&#127922;</b></div>
+ <div class="tools"></div>
+ <div class="map"></div>
+ <div class="panel">
+  <div class="tabs"><span>LAYERS</span><span>LEVELS</span><span class="on">GENERATE</span></div>
+  <div class="row"><b>Level 1: 14 rooms, all reachable</b></div>
+  <div class="row">Key &nbsp; | &nbsp; Roll log &nbsp; | &nbsp; Checks</div>
+  <div class="log" style="height:230px">
+   <b>1.</b> 30' x 30', 2 exits. Empty. Dressing: dripping water, rubble.<br>
+   <b>2.</b> 30' x 50', 2 exits. 4 KOBOLDS: AC 7; MV 6"; HD 1/2 (HP 3, 2, 4, 1). Treasure: 180 sp in a sack (V.G, V.H).<br>
+   <b>3.</b> Trick (App. H): talking statue, asks a riddle...<br>
+   <b>4.</b> ...
+  </div>
+  <div><span class="btn p">Copy key</span><span class="btn">Copy roll log</span><span class="btn">Save JSON</span></div>
+  <div class="sec">Checks: no overlaps, no rooms cut off, 1 stair down (unpaired until level 2 exists).</div>
+ </div>
+ <div class="note" style="left:70px;top:70px">The key is plain text you can edit, kept with the level (saved in JSON). Text, not a full module: the referee writes the flavour.</div>
+ <div class="note" style="left:70px;top:330px">Checks are the same rules as dungeon_map.py: off-sheet, overlap, unreachable, orphan stairs.</div>
+</div>
+
+<h2>Questions for TB (recommended first)</h2>
+<ol class="q">
+<li><b>Where it lives:</b> a GENERATE tab in the right panel, opened by a dice button (as drawn). / A separate pop-up window.</li>
+<li><b>How it runs:</b> step by step with Run x10 and Run to end (as drawn). / One button that makes a whole level.</li>
+<li><b>Room key:</b> stats in 1e module style, room key kept with the level and copyable (as drawn). / Map only, key shown in the log.</li>
+<li><b>Start areas:</b> the book uses one plain entrance (TB, 3 Dec). For the mapper: offer the five DMG p.169 start areas as well. / Plain entrance only.</li>
+<li><b>First version scope:</b> layout + room contents + dressing; wandering monster table and rumours later. / Everything at once.</li>
+</ol>
+</main></body></html>

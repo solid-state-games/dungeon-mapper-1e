@@ -13,7 +13,7 @@ e = mk(cw.slice(0, 2)); wind(e); assert.deepStrictEqual(e.points, cw.slice(0, 2)
 
 
 // corridorOutline: straight -> diagonal -> straight, STR 20, DIAG 20/sqrt2
-const mo = src.match(/function corridorOutline[\s\S]*?\n    }\n(?=    function addCorridorToPath)/);
+const mo = src.match(/function corridorOutline[\s\S]*?\n    }\n(?=    \/\/ --- Cave shapes)/);
 assert(mo, 'corridorOutline not found');
 const outline = new Function(mo[0] + 'return corridorOutline;')();
 const W = 20, WD = W / Math.SQRT2;
@@ -48,4 +48,42 @@ assert.strictEqual(pf('7.05', 10), 7.05); assert.strictEqual(pf('7.', 10), 7); a
 // ftToPx: rooms/lines stay integer (10.5 -> 10 ft = 20 px, on grid); corridors keep decimals
 const fp = new Function('const CELL_SIZE = 20;' + src.match(/function parseFt[^\n]*/)[0] + src.match(/function ftToPx[\s\S]*?\n    }\n/)[0] + 'return ftToPx;')();
 assert.strictEqual(fp('10.5', 10), 20); assert.strictEqual(fp('10.5', 10, true), 21);
+
+
+// Cave shapes (seeded, deterministic, clockwise, inside their box / footprint)
+const cb = src.slice(src.indexOf('function caveRng'), src.indexOf('function addCorridorToPath'));
+const cave = new Function(cb + 'return { cavePolygon, caveTunnelOutline, caveRoomBox };')();
+const A = cave.cavePolygon(100, 50, 200, 120, 42), B = cave.cavePolygon(100, 50, 200, 120, 42), C = cave.cavePolygon(100, 50, 200, 120, 43);
+assert.deepStrictEqual(A, B, 'same seed, same outline'); assert.notDeepStrictEqual(A, C, 'new seed, new outline');
+for (let sd = 1; sd <= 200; sd++) {
+    const w = 40 + (sd * 7) % 300, h = 40 + (sd * 13) % 200, p = cave.cavePolygon(10, 20, w, h, sd);
+    assert(p.length >= 3 && area(p) > 0, 'cave clockwise');
+    assert(p.every(q => q.x >= 10 - 2.5 && q.x <= 10 + w + 2.5 && q.y >= 20 - 2.5 && q.y <= 20 + h + 2.5), 'cave inside its box (+snap)');
+}
+const tp = [{x:0,y:0},{x:200,y:0},{x:260,y:60},{x:400,y:60}], tw = 20, td = tw / Math.SQRT2;
+const T = cave.caveTunnelOutline(tp, tw, td, 7);
+assert.deepStrictEqual(T, cave.caveTunnelOutline(tp, tw, td, 7)); assert(area(T) > 0, 'tunnel clockwise');
+const segDist = (p, a, b) => { const l2 = (b.x-a.x)**2 + (b.y-a.y)**2, t = Math.max(0, Math.min(1, ((p.x-a.x)*(b.x-a.x) + (p.y-a.y)*(b.y-a.y)) / l2)); return Math.hypot(p.x - a.x - t*(b.x-a.x), p.y - a.y - t*(b.y-a.y)); };
+assert(T.every(p => Math.min(...[0,1,2].map(i => segDist(p, tp[i], tp[i+1]))) <= tw / 2 + 5), 'tunnel inside footprint (+snap)');
+// a cave room is recognised until a point is edited; moving keeps it
+const room = { type: 'poly', points: cave.cavePolygon(100, 50, 200, 120, 9), cave: { x: 100, y: 50, w: 200, h: 120, seed: 9 } };
+assert.deepStrictEqual(cave.caveRoomBox(room), { x: 100, y: 50 });
+room.points = room.points.map(q => ({ x: q.x + 30, y: q.y - 10 })); assert.deepStrictEqual(cave.caveRoomBox(room), { x: 130, y: 40 });
+room.points[2].x += 5; assert.strictEqual(cave.caveRoomBox(room), null, 'point-edit drops cave');
+
+// into_caves: end near a cave box (+20 px) runs to the box centre; far ends untouched
+const ic = new Function(src.match(/function intoCaves[\s\S]*?\n    }\n/)[0] + 'return intoCaves;')();
+const bx = [{ x: 100, y: 100, w: 200, h: 100 }];
+assert.deepStrictEqual(ic([{x:300,y:150},{x:500,y:150}], bx), [{x:200,y:150},{x:300,y:150},{x:500,y:150}]);
+assert.deepStrictEqual(ic([{x:400,y:400},{x:500,y:400}], bx), [{x:400,y:400},{x:500,y:400}]);
+
+const cbx = new Function('getActiveLevel', 'caveRoomBox', src.match(/function caveBoxes[\s\S]*?\n    }\n/)[0] + 'return caveBoxes;')(() => ({ layers: [{ elements: [
+    { type: 'poly', points: [{x:0,y:0},{x:50,y:0},{x:0,y:50}] }, { type: 'poly', points: cave.cavePolygon(100, 100, 200, 100, 3), cave: { ...bx[0], seed: 3 } }] }] }), cave.caveRoomBox);
+assert.deepStrictEqual(cbx(), bx, 'plain poly gives no cave box, so corridors ending near it are left alone');
+
+// move then join: a moved cave room's box follows its points, so a tunnel joins the NEW centre
+const mv = { type: 'poly', points: cave.cavePolygon(100, 50, 200, 120, 9).map(q => ({ x: q.x + 300, y: q.y + 40 })), cave: { x: 100, y: 50, w: 200, h: 120, seed: 9 } };
+const mb = new Function('getActiveLevel', 'caveRoomBox', src.match(/function caveBoxes[\s\S]*?\n    }\n/)[0] + 'return caveBoxes;')(() => ({ layers: [{ elements: [mv] }] }), cave.caveRoomBox)();
+assert.deepStrictEqual(mb, [{ x: 400, y: 90, w: 200, h: 120 }]);
+assert.deepStrictEqual(ic([{x:600,y:150},{x:800,y:150}], mb)[0], { x: 500, y: 150 }, 'joins the moved centre');
 console.log('winding ok');

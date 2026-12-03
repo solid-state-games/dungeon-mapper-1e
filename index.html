@@ -21,7 +21,7 @@
         <i class="fa-solid fa-dungeon text-accent text-xl"></i>
         <div class="flex flex-col leading-none">
             <span class="font-bold font-serif tracking-widest text-sm" style="color: var(--ui-text)">DUNGEON MAPPER 1E</span>
-            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.7.6</span>
+            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.7.7</span>
         </div>
     </div>
 
@@ -81,6 +81,9 @@
         <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
         <label class="text-xs text-muted">DIAG (ft):</label>
         <input type="number" id="corr-diag-width" value="7.07" step="0.01" min="1" class="w-14 text-sm text-center">
+        <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
+        <label class="text-xs text-muted">STYLE:</label>
+        <select id="corr-style" class="text-sm"><option value="">Dressed</option><option value="cave">Cave</option></select>
     </div>
 
     <div id="stream-panel" class="absolute bottom-6 left-20 glass-panel p-2 flex gap-3 pointer-events-auto hidden items-center transition-opacity shadow-2xl">
@@ -109,6 +112,7 @@
             <option value="diamond">Diamond</option>
             <option value="oval">Oval</option>
             <option value="ngon">Polygon</option>
+            <option value="cave">Cave (random)</option>
         </select>
         <div class="h-4 w-px bg-gray-600 mx-1" style="background: var(--ui-panel-border)"></div>
         <div id="room-ngon-wrap" class="flex items-center gap-2 hidden">
@@ -130,6 +134,13 @@
             <input type="number" id="move-corr-width" value="10" step="0.01" min="1" class="w-16 text-sm text-center">
             <label class="text-xs text-muted">DIAG (ft):</label>
             <input type="number" id="move-corr-diag-width" value="8" step="0.01" min="1" class="w-16 text-sm text-center">
+            <label class="text-xs text-muted">STYLE:</label>
+            <select id="move-corr-style" class="text-sm"><option value="">Dressed</option><option value="cave">Cave</option></select>
+            <button id="move-corr-reshape" class="tool-btn !w-auto !h-auto px-2 py-1 text-xs font-bold hidden">Reshape</button>
+        </div>
+
+        <div id="move-prop-cave" class="hidden items-center gap-2">
+            <button id="move-cave-reshape" class="tool-btn !w-auto !h-auto px-2 py-1 text-xs font-bold">Reshape</button>
         </div>
 
         <div id="move-prop-line" class="hidden items-center gap-2">
@@ -570,7 +581,11 @@
                         elements: Array.isArray(lyr.elements) ? lyr.elements : []
                     }));
                 ensureTypedLayers(outLvl);
-                outLvl.layers.forEach(l => l.elements.forEach(el => { if (el && (el.type === 'poly' || el.type === 'water_body')) windPolyPositive(el); }));
+                outLvl.layers.forEach(l => l.elements.forEach(el => {
+                    if (el && (el.type === 'poly' || el.type === 'water_body')) windPolyPositive(el);
+                    // Cave room: keep `cave` in step with a move; any other change (point edit, rotate) drops it. Every edit commits through here.
+                    if (el && el.type === 'poly' && el.cave) { const b = caveRoomBox(el); if (b) { el.cave.x = b.x; el.cave.y = b.y; } else delete el.cave; }
+                }));
                 // Always enforce ordinal level names regardless of imported/custom names.
                 outLvl.name = `${ordinal(li + 1)} Level`;
                 return outLvl;
@@ -685,8 +700,10 @@
     let currentTheme = THEMES[settings.theme];
     let streamPattern = null;
 
+    var syncCavePanel = null; // set once the move panel exists (pushHistory runs before that at startup)
     function pushHistory() {
         dungeon = normalizeDungeon(dungeon);
+        if (syncCavePanel) syncCavePanel();
         const stateStr = JSON.stringify(dungeon);
         if(historyIndex >= 0 && history[historyIndex] === stateStr) return; 
         history = history.slice(0, historyIndex + 1);
@@ -983,8 +1000,70 @@
         let a = 0; for (let i = 0; i < poly.length; i++) { const q = poly[(i + 1) % poly.length]; a += poly[i].x * q.y - q.x * poly[i].y; }
         return a < 0 ? poly.reverse() : poly;
     }
-    function addCorridorToPath(path, points, wStr, wDiag) {
-        const o = corridorOutline(points, wStr, wDiag);
+    // --- Cave shapes (ported from LAIRED to_mapper.py: cave_polygon, tunnel_outline). Pure, seeded, px units (5 ft = 10 px). Rim snaps to 5 px (2.5 ft), deliberately finer than the 10 px SUB_GRID: that is what makes it read as rough rock. ---
+    // ponytail: mulberry32, not Python's Mersenne Twister, so same style but not the same blob as the book exporter for a given seed.
+    function caveRng(seed) { let a = (seed | 0) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    function caveFine(v) { return Math.round(v / 5) * 5; }
+    function cwPts(pts) { let a = 0; for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length]; a += pts[i].x * q.y - q.x * pts[i].y; } return a < 0 ? pts.slice().reverse() : pts; }
+    function cavePolygon(x, y, w, h, seed) {
+        const r = caveRng(seed), u = (lo, hi) => lo + (hi - lo) * r(), TAU = 2 * Math.PI;
+        const hm = [2, 3, 5, 7].map(k => [k, u(0.06, 0.20) / k, u(0, TAU)]);
+        [11, 17].forEach(k => hm.push([k, u(0.25, 0.45) / k, u(0, TAU)]));
+        const n = Math.max(28, Math.floor(Math.PI * (w + h) / 20));
+        const cx = x + w / 2, cy = y + h / 2, rx = w / 2, ry = h / 2, raw = [];
+        for (let i = 0; i < n; i++) { const th = TAU * i / n; raw.push([th, 1 + hm.reduce((s, [k, a, p]) => s + a * Math.sin(k * th + p), 0)]); }
+        const peak = Math.max(...raw.map(m => m[1]));
+        const pts = raw.map(([th, m]) => ({ x: caveFine(cx + rx * (m / peak) * Math.cos(th)), y: caveFine(cy + ry * (m / peak) * Math.sin(th)) }));
+        const out = pts.filter((p, i) => { const q = pts[(i + n - 1) % n]; return p.x !== q.x || p.y !== q.y; });
+        return cwPts(out.length >= 3 ? out : pts);
+    }
+    // Is a cave room still the untouched generated shape (up to a move)? Returns the box offset to apply, or null.
+    function caveRoomBox(el) {
+        const c = el && el.cave, p = el && el.points;
+        if (!c || !Array.isArray(p)) return null;
+        const e = cavePolygon(c.x, c.y, c.w, c.h, c.seed);
+        if (e.length !== p.length) return null;
+        const dx = p[0].x - e[0].x, dy = p[0].y - e[0].y;
+        return e.every((q, i) => p[i].x - q.x === dx && p[i].y - q.y === dy) ? { x: c.x + dx, y: c.y + dy } : null;
+    }
+    function caveTunnelOutline(points, wStr, wDiag, seed) {
+        const P = [];
+        (points || []).forEach(p => { const q = P[P.length - 1]; if (!q || q.x !== p.x || q.y !== p.y) P.push(p); });
+        if (P.length < 2) return [];
+        const r = caveRng(seed), left = [], right = [];
+        for (let k = 0; k < P.length - 1; k++) {
+            const a = P[k], b = P[k + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+            const hw = (b.x !== a.x && b.y !== a.y ? wDiag : wStr) / 2, steps = Math.max(1, Math.floor(L / 10));
+            for (let i = 0; i < steps + (k === P.length - 2 ? 1 : 0); i++) {
+                const t = i * L / steps, cx = a.x + ux * t, cy = a.y + uy * t, la = hw * (1 - 0.35 * r()), lb = hw * (1 - 0.35 * r());
+                left.push({ x: caveFine(cx - uy * la), y: caveFine(cy + ux * la) });
+                right.push({ x: caveFine(cx + uy * lb), y: caveFine(cy - ux * lb) });
+            }
+        }
+        return cwPts(left.concat(right.reverse()));
+    }
+    // Draw-time only (stored points untouched): an end within 20 px of a cave room's box runs on to the box centre, like to_mapper.py into_caves.
+    function intoCaves(pts, boxes) {
+        const out = pts.slice();
+        const near = (p, b) => p.x >= b.x - 20 && p.x <= b.x + b.w + 20 && p.y >= b.y - 20 && p.y <= b.y + b.h + 20;
+        const first = pts[0], last = pts[pts.length - 1];
+        boxes.forEach(b => {
+            const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+            if (first && near(first, b)) out.unshift(c);
+            if (last && near(last, b)) out.push(c);
+        });
+        return out;
+    }
+    function caveBoxes() {
+        const lvl = getActiveLevel(), boxes = [];
+        (lvl ? lvl.layers : []).forEach(l => l.elements.forEach(el => {
+            if (el.type === 'poly' && el.cave) { const b = caveRoomBox(el); if (b) boxes.push({ x: b.x, y: b.y, w: el.cave.w, h: el.cave.h }); } // live box (follows a move mid-drag); plain polys: no box
+        }));
+        return boxes;
+    }
+    const corrDrawPoints = pts => intoCaves(pts, caveBoxes());
+    function addCorridorToPath(path, points, wStr, wDiag, style, seed) {
+        const o = style === 'cave' ? caveTunnelOutline(points, wStr, wDiag, seed | 0) : corridorOutline(points, wStr, wDiag);
         if (o.length < 3) return;
         path.moveTo(o[0].x, o[0].y); for (let i = 1; i < o.length; i++) path.lineTo(o[i].x, o[i].y); path.closePath();
     }
@@ -1131,6 +1210,13 @@
     const moveLineWidth = document.getElementById('move-line-width');
     const moveLineWidthLabel = document.getElementById('move-line-width-label');
     const moveRoomType = document.getElementById('move-room-type');
+    const corrStyleSel = document.getElementById('corr-style');
+    const moveCorrStyle = document.getElementById('move-corr-style');
+    const moveCorrReshape = document.getElementById('move-corr-reshape');
+    const movePropCave = document.getElementById('move-prop-cave');
+    const moveCaveReshape = document.getElementById('move-cave-reshape');
+    const newSeed = () => Math.floor(Math.random() * 2147483647);
+    let corrSeed = newSeed(); // seed for the corridor being drawn (preview and result match)
     const moveRoomWidthFt = document.getElementById('move-room-width-ft');
     const moveRoomHeightFt = document.getElementById('move-room-height-ft');
     const textHintPlace = document.getElementById('text-hint-place');
@@ -1178,6 +1264,7 @@
         movePropCorridor?.classList.add('hidden');
         movePropLine?.classList.add('hidden');
         movePropRoom?.classList.add('hidden');
+        movePropCave?.classList.add('hidden');
         if (currentTool !== 'move' || !selectedElement || selectedElement.type === 'text') return;
 
         movePanel.classList.remove('hidden');
@@ -1186,6 +1273,13 @@
             movePropCorridor?.classList.remove('hidden');
             moveCorrWidth.value = String(pxToFt(selectedElement.w || CELL_SIZE, true));
             moveCorrDiagWidth.value = String(pxToFt(selectedElement.wDiag || selectedElement.w || CELL_SIZE, true));
+            moveCorrStyle.value = selectedElement.style === 'cave' ? 'cave' : '';
+            moveCorrReshape.classList.toggle('hidden', selectedElement.style !== 'cave');
+        } else if (selectedElement.type === 'poly' && selectedElement.cave) {
+            // Generated cave room: follows moves; a point-edit drops `cave` so Reshape goes away.
+            const box = caveRoomBox(selectedElement);
+            if (box) { selectedElement.cave.x = box.x; selectedElement.cave.y = box.y; movePropTitle.textContent = 'CAVE ROOM'; movePropCave?.classList.remove('hidden'); }
+            else { delete selectedElement.cave; movePropTitle.textContent = 'PROPERTIES'; }
         } else if (selectedElement.type === 'stream' || selectedElement.type === 'contour') {
             movePropTitle.textContent = selectedElement.type === 'stream' ? 'STREAM' : 'CONTOUR';
             movePropLine?.classList.remove('hidden');
@@ -1201,6 +1295,7 @@
             movePropTitle.textContent = 'PROPERTIES';
         }
     }
+    syncCavePanel = syncMovePanelUI;
     function applyMovePanelChanges(pushToHistory = false, src = null) {
         if (currentTool !== 'move' || !selectedElement) return;
         let changed = false;
@@ -1297,7 +1392,7 @@
     }
 
     function syncRoomPanelUI() {
-        roomShapeType = (roomShapeSel?.value === 'diamond' || roomShapeSel?.value === 'oval' || roomShapeSel?.value === 'ngon') ? roomShapeSel.value : 'rect';
+        roomShapeType = (roomShapeSel?.value === 'diamond' || roomShapeSel?.value === 'oval' || roomShapeSel?.value === 'ngon' || roomShapeSel?.value === 'cave') ? roomShapeSel.value : 'rect';
         roomNgonSidesValue = Math.max(3, Math.min(12, parseInt(roomNgonSides?.value) || 6));
         roomRectRoundFt = Math.max(0, parseInt(roomRoundFt?.value) || 0);
         if (roomNgonWrap) roomNgonWrap.classList.toggle('hidden', roomShapeType !== 'ngon');
@@ -1429,7 +1524,10 @@
                 if (currentTool === 'corridor') {
                     let wPx = (parseFt(document.getElementById('corr-width').value, 10) / 10) * CELL_SIZE;
                     let wDiagPx = ((parseFt(document.getElementById('corr-diag-width').value, 7.07)) / 10) * CELL_SIZE;
-                    targetLayer.elements.push({ type: 'corridor', points: [...currentPoly], w: wPx, wDiag: wDiagPx });
+                    const corr = { type: 'corridor', points: [...currentPoly], w: wPx, wDiag: wDiagPx };
+                    if (corrStyleSel.value === 'cave') { corr.style = 'cave'; corr.seed = corrSeed; }
+                    corrSeed = newSeed();
+                    targetLayer.elements.push(corr);
                     pushHistory();
                 } else if (currentTool === 'stream') {
                     let wPx = ((parseInt(document.getElementById('stream-width').value) || 4) / 10) * CELL_SIZE;
@@ -1466,6 +1564,20 @@
     });
     textInput.addEventListener('input', () => { if(editingTextEl) { editingTextEl.text = textInput.value; render(); } });
     textStyle.addEventListener('change', () => { if(editingTextEl) { editingTextEl.style = textStyle.value; render(); } });
+    moveCorrStyle?.addEventListener('change', () => {
+        if (!selectedElement || selectedElement.type !== 'corridor') return;
+        if (moveCorrStyle.value === 'cave') { selectedElement.style = 'cave'; if (selectedElement.seed === undefined) selectedElement.seed = newSeed(); }
+        else { delete selectedElement.style; delete selectedElement.seed; }
+        render(); pushHistory(); syncMovePanelUI();
+    });
+    moveCorrReshape?.addEventListener('click', () => { if (selectedElement && selectedElement.type === 'corridor') { selectedElement.seed = newSeed(); render(); pushHistory(); } });
+    moveCaveReshape?.addEventListener('click', () => {
+        const el = selectedElement, box = caveRoomBox(el);
+        if (!box) return;
+        const c = el.cave; c.x = box.x; c.y = box.y; c.seed = newSeed();
+        el.points = cavePolygon(c.x, c.y, c.w, c.h, c.seed);
+        render(); pushHistory(); syncMovePanelUI();
+    });
     moveCorrWidth?.addEventListener('input', () => applyMovePanelChanges(false, moveCorrWidth));
     moveCorrDiagWidth?.addEventListener('input', () => applyMovePanelChanges(false, moveCorrDiagWidth));
     moveLineWidth?.addEventListener('input', () => applyMovePanelChanges(false, moveLineWidth));
@@ -1590,7 +1702,7 @@
             }
             else if (el.type === 'corridor' && el.points && el.points.length > 0) {
                 let wStr = el.w || CELL_SIZE; let wDiag = el.wDiag || wStr;
-                addCorridorToPath(floorPath, el.points, wStr, wDiag);
+                addCorridorToPath(floorPath, corrDrawPoints(el.points), wStr, wDiag, el.style, el.seed);
             }
         });
         
@@ -1678,7 +1790,7 @@
                     previewPoints.push(proj);
                 }
             }
-            const previewPath = new Path2D(); addCorridorToPath(previewPath, previewPoints, wPx, wDiagPx);
+            const previewPath = new Path2D(); addCorridorToPath(previewPath, corrDrawPoints(previewPoints), wPx, wDiagPx, corrStyleSel.value, corrSeed);
             ctxToUse.save();
             ctxToUse.globalAlpha = 0.25;
             ctxToUse.fillStyle = overlay.previewUnderlay;
@@ -1928,7 +2040,7 @@
         if (el.type === 'poly' || el.type === 'water_body' || el.type === 'stream' || el.type === 'corridor' || el.type === 'contour') {
             const path = new Path2D(); 
             if (el.type === 'corridor') {
-                addCorridorToPath(path, el.points, el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE);
+                addCorridorToPath(path, corrDrawPoints(el.points), el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE, el.style, el.seed);
             } else if (el.type === 'stream' && el.w !== undefined) {
                 addWavyLineToPath(path, el.points);
                 ctx.lineWidth = el.w;
@@ -2016,7 +2128,7 @@
         if (!Array.isArray(el.points) || el.points.length < 2) return false;
         const path = new Path2D();
         if (el.type === 'corridor') {
-            addCorridorToPath(path, el.points, el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE);
+            addCorridorToPath(path, corrDrawPoints(el.points), el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE, el.style, el.seed);
             // Corridor is a filled shape; near = inside or near border.
             if (ctx.isPointInPath(path, pos.x, pos.y)) return true;
             const prevLW = ctx.lineWidth;
@@ -2233,6 +2345,7 @@
             if (currentTool === 'rect') {
                 const type = (roomShapeType === 'diamond' || roomShapeType === 'oval' || roomShapeType === 'ngon') ? roomShapeType : 'rect';
                 const base = { type, x: startX, y: startY, w: 0, h: 0 };
+                if (roomShapeType === 'cave') base.caveBox = true; // drawn as a box, committed as a cave poly
                 if (type === 'rect') {
                     base.r = ((roomRectRoundFt || 0) / 10) * CELL_SIZE;
                 } else if (type === 'ngon') {
@@ -2368,6 +2481,10 @@
                 const targetLayer = lvl ? getLayerForElementTypeOnLevel(lvl, previewElement.type) : null;
                 if (targetLayer) {
                     let newEl = normalizeRect({...previewElement});
+                    if (newEl.caveBox) {
+                        const seed = newSeed();
+                        newEl = { type: 'poly', mode: 'straight', points: cavePolygon(newEl.x, newEl.y, newEl.w, newEl.h, seed), cave: { x: newEl.x, y: newEl.y, w: newEl.w, h: newEl.h, seed } };
+                    }
                     targetLayer.elements.push(newEl); 
                     
                     if (newEl.type === 'stairs_up' || newEl.type === 'stairs_down') {

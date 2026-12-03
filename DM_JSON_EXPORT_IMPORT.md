@@ -220,6 +220,8 @@ Vector elements use:
 }
 ```
 
+- `cave` (optional, v1.7.7): `{ "x", "y", "w", "h", "seed" }`, the box and seed a generated cave room came from. Present only while the points are the untouched generated outline; the app removes it after a point-edit. Older versions ignore it.
+
 ##### `water_body`
 
 ```json
@@ -242,6 +244,8 @@ Vector elements use:
 
 - `w`: straight segment width (pixels)
 - `wDiag`: diagonal segment width (pixels)
+- `style` (optional, v1.7.7): `"cave"` draws a rough, seeded cave tunnel. Absent means dressed (mitred). Older versions ignore it and draw the corridor straight.
+- `seed` (optional, v1.7.7): integer seed for the cave outline (needed when `style` is `"cave"`).
 
 ##### `stream`
 
