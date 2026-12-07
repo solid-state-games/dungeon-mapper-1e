@@ -62,7 +62,7 @@
     </div>
 
     <!-- Tidy report -->
-    <div id="tidy-panel" class="absolute bottom-20 right-4 glass-panel p-3 hidden pointer-events-auto shadow-2xl text-xs" style="width: 340px; max-height: 45vh; overflow-y: auto;">
+    <div id="tidy-panel" class="absolute bottom-4 left-20 glass-panel p-3 hidden pointer-events-auto shadow-2xl text-xs" style="width: 340px; max-height: 45vh; overflow-y: auto;">
         <div class="flex items-center gap-2 mb-1"><i class="fas fa-broom text-accent"></i><b class="tracking-widest">TIDY</b>
             <button id="btn-tidy-close" class="ml-auto text-muted hover:text-white" title="Close"><i class="fas fa-times"></i></button></div>
         <div id="tidy-summary" class="mb-1"></div>
@@ -1057,10 +1057,11 @@
         }
         const warn = (rule, o) => Object.assign(flag(rule, o.msg, o.x, o.y, o.els || []), { warn: true });
 
+        // A door is faulted only if it has no wall as drawn and none on the plan (exporter run-ons into a shaped room taken off): a passage run on into a hexagon overlaps its floor, hiding the wall the door sits in.
         const FLAGS = [
             ctx => bothWays(ctx, 'rock').map(p => flag('rock', `${p.low <= TOL ? 'Overlap' : ft(p.low) + ' ft of rock'} between two features that do not join, near (${ft(p.x)}, ${ft(p.y)}) ft: keep 10 ft of rock`, p.x, p.y, [p.a.el, p.b.el])),
             ctx => bothWays(ctx, 'cut').map(p => flag('cut', `A room cuts into the side of a passage near (${ft(p.x)}, ${ft(p.y)}) ft: a room may meet a passage only at its end`, p.x, p.y, [p.a.el, p.b.el])),
-            ctx => ctx.els.filter(e => DOORS.includes(e.type) && !doorSpot(ctx, e) && !midDiagonalDoor(ctx, e)).map(e => flag('door', `${e.type.replace('_', ' ')} at (${ft(e.x)}, ${ft(e.y)}) ft has no wall to sit in${e.type === 'secret_door' ? ' (needs a wall shared by two features, or 20 ft of rock or less between two)' : ''}`, e.x, e.y, [e])),
+            ctx => ctx.els.filter(e => DOORS.includes(e.type) && !doorSpot(ctx, e) && !midDiagonalDoor(ctx, e) && !doorSpot(ctx.rockCtx, e)).map(e => flag('door', `${e.type.replace('_', ' ')} at (${ft(e.x)}, ${ft(e.y)}) ft has no wall to sit in${e.type === 'secret_door' ? ' (needs a wall shared by two features, or 20 ft of rock or less between two)' : ''}`, e.x, e.y, [e])),
             ctx => ctx.els.filter(e => e.type === 'rect' && [e.x, e.y, e.w, e.h].some(v => Math.abs(v / CELL - Math.round(v / CELL)) > 0.01)).map(e => flag('grid', `Room at (${ft(Math.min(e.x, e.x + e.w))}, ${ft(Math.min(e.y, e.y + e.h))}) ft, ${ft(Math.abs(e.w))} x ${ft(Math.abs(e.h))} ft, is off the 10 ft grid`, e.x + e.w / 2, e.y + e.h / 2, [e])),
             // warnings (flag.warn): after the faults
             ctx => spacingWarnings(ctx).map(o => warn('spacing', o)),

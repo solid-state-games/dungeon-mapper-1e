@@ -335,3 +335,5 @@ Interpretations, for TB to confirm:
 - Only `trap_door` counts as a trap event (not `secret_trap`), as the Python counts `trap_door` and `chute`.
 - Parity: `test/tidy.test.js` runs the Python validator live on orc-1 level 1 and 2 and requires the same spacing and blob counts (6 and 0; 25 and 1 at the time of writing).
 
+
+- Door fault (fixed in v1.9.0): a door is faulted only if it has no wall as drawn and none on the plan (the exporter's run-on into a shaped room taken off). A passage run on into a hexagon hid the wall a secret door sits in; orc l1 now shows 0 faults. The Tidy panel moved to bottom left so the Layers panel no longer covers it.

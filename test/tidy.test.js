@@ -88,6 +88,11 @@ const twice = els => { const a = apply(els); const s1 = snap(a.els); const b = a
     assert.strictEqual(T(20).length, 0, '20 ft T passes');
     assert(T(30).every(f => f.warn));
 }
+// secret door where a passage meets a hexagon: no fault, even with the exporter's run-on into the room
+{
+    const hex = { type: 'poly', points: [[147.5, 160], [162.5, 160], [170, 175], [162.5, 190], [147.5, 190], [140, 175]].map(([x, y]) => ({ x: x * 2, y: y * 2 })) };
+    for (const x0 of [170, 165]) assert(!Tidy.run([hex, C([[x0, 175], [215, 175]]), D('secret_door', 170, 175)]).flags.some(f => f.rule === 'door'), 'secret door at a hexagon tip, passage from ' + x0);
+}
 // 7. parity with the Python validator (live numbers) on the orc lair maps
 {
     const { execFileSync } = require('child_process');
