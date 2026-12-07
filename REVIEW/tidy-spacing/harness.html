@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style>
+<script>
+// review harness: puts an orc map into the app's saved state, opens the app, presses the Tidy button (as G does). Synchronous so a headless screenshot sees the result.
+const f = new URLSearchParams(location.search).get('map') || 'map_l1.json', x = new XMLHttpRequest();
+x.open('GET', '/1E-LAIRED/vol3/orc-1/' + f, false); x.send();
+localStorage.clear(); localStorage.setItem('1eMapper_Data', x.responseText);
+const fr = document.createElement('iframe'); fr.src = '/1E-WEBAPPS/DUNGEON_MAPPER/index.html';
+fr.onload = () => { fr.contentDocument.getElementById('btn-tidy').click(); };
+document.write('<body></body>'); document.body.appendChild(fr);
+</script>

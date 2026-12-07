@@ -66,7 +66,45 @@ const twice = els => { const a = apply(els); const s1 = snap(a.els); const b = a
     assert(!flags([R(0, 40, 30, 40), C([[30, 60], [70, 60]]), R(70, 40, 30, 40), { ...D('door', 30, 60), dir: 'v' }]).length, 'clean map: no flags');
     assert(Tidy.FLAGS.length >= 4);
 }
-// 6. a real exported level, if present: Tidy twice is stable
+// 6. door wall, spacing, blobs: synthetic cases
+{
+    const flags = els => Tidy.run(els).flags;
+    const rules = els => flags(els).map(f => f.rule);
+    // door wall: a passage running alongside a room 0 ft apart is a rock fault, unless an ordinary door sits in their shared wall (exempt along that wall only)
+    const near = [R(0, 0, 40, 40), C([[45, 0], [45, 60]]), R(80, 50, 20, 20), C([[45, 60], [80, 60]])];   // passage 5 ft off the room's wall: 5 ft of rock
+    assert(rules(near).includes('rock'), 'passage 5 ft from a room is a rock fault');
+    const withDoor = near.concat([D('door', 40, 20)]);
+    assert(!rules(withDoor).includes('rock'), 'door in the shared wall exempts the rock rule along it');
+    // spacing: two events 20 ft apart warn; 30 ft apart do not. A side passage at x=40, a turn at x=40+gap.
+    const spc = gap => flags([C([[0, 0], [40 + gap, 0], [40 + gap, 40]]), C([[40, 0], [40, 40]])]).filter(f => f.rule === 'spacing');
+    assert.strictEqual(spc(20).length, 1, 'junction and turn 20 ft apart warn');
+    assert.strictEqual(spc(30).length, 0, 'junction and turn 30 ft apart do not');
+    assert(spc(20)[0].warn, 'spacing is a warning');
+    // a door is not an event: a junction and a door 10 ft apart give no warning
+    assert.strictEqual(flags([C([[0, 0], [100, 0]]), C([[40, 0], [40, 40]]), D('door', 50, 0)]).filter(f => f.rule === 'spacing').length, 0);
+    // blobs: a 30 ft wide T holds over 1,250 sq ft in 40 x 40; a 20 ft T (exactly 1,200) passes
+    const T = w => flags([C([[0, 20], [60, 20]], w), C([[30, 20], [30, 60]], w)]).filter(f => f.rule === 'blobs');
+    assert.strictEqual(T(30).length > 0, true, '30 ft T is a blob');
+    assert.strictEqual(T(20).length, 0, '20 ft T passes');
+    assert(T(30).every(f => f.warn));
+}
+// 7. parity with the Python validator (live numbers) on the orc lair maps
+{
+    const { execFileSync } = require('child_process');
+    const lair = path.join(__dirname, '../../../1E-LAIRED'), py = path.join(lair, 'TOOLS/mapgen/dungeon_map.py');
+    for (const n of [1, 2]) {
+        const mapf = path.join(lair, `vol3/orc-1/map_l${n}.json`), lvl = path.join(lair, `vol3/orc-1/level${n}.json`);
+        if (!fs.existsSync(mapf) || !fs.existsSync(py)) continue;
+        let out; try { out = execFileSync('python3', [py, lvl, '--quiet'], { encoding: 'utf8' }); } catch (e) { continue; }
+        const want = { spacing: (out.match(/Table I is rechecked/g) || []).length, blobs: (out.match(/unlabelled room|reads as a room/g) || []).length };
+        const els = JSON.parse(fs.readFileSync(mapf, 'utf8')).dungeon.levels[0].layers.flatMap(l => l.elements);
+        const r = twice(els).r, got = { spacing: r.flags.filter(f => f.rule === 'spacing').length, blobs: r.flags.filter(f => f.rule === 'blobs').length };
+        console.log(`orc-1 l${n}: Python`, JSON.stringify(want), 'JS', JSON.stringify(got));
+        assert.deepStrictEqual(got, want, `orc-1 l${n} parity with Python`);
+        assert(!r.flags.some(f => f.rule === 'rock'), `orc-1 l${n}: no rock flags`);
+    }
+}
+// 8. a real exported level, if present: Tidy twice is stable
 const orc = path.join(__dirname, '../../../1E-LAIRED/vol3/orc-1/map_l1.json');
 if (fs.existsSync(orc)) {
     const d = JSON.parse(fs.readFileSync(orc, 'utf8')), els = d.dungeon.levels[0].layers.flatMap(l => l.elements);

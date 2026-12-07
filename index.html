@@ -21,7 +21,7 @@
         <i class="fa-solid fa-dungeon text-accent text-xl"></i>
         <div class="flex flex-col leading-none">
             <span class="font-bold font-serif tracking-widest text-sm" style="color: var(--ui-text)">DUNGEON MAPPER 1E</span>
-            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.8.0</span>
+            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.9.0</span>
         </div>
     </div>
 
@@ -760,7 +760,7 @@
         }
 
         // door_spot (dungeon_map.py): the wall a door closes, centred on the opening, bar across the way through.
-        function doorSpot(ctx, d) {
+        function doorSpot(ctx, d, wall) {   // wall: return the whole wall run instead (door_spot(wall=True)); null for a gap
             const { fs, cover } = ctx, x = d.x, y = d.y, h = STEP / 2;
             const sides = (axis, line, s) => axis === 'v' ? [cover(line - h, s + h), cover(line + h, s + h)] : [cover(s + h, line - h), cover(s + h, line + h)];
             let best = null;
@@ -773,12 +773,13 @@
                         if (!(L.length && R.length && !meets(L, R))) continue;
                         if (!best || dd < best.d || (dd === best.d && axis < best.axis)) best = { d: dd, axis, line, s, L, R };
                     }
-            if (!best) return d.type === 'secret_door' ? gapSpot(cover, x, y) : null;
+            if (!best) return d.type === 'secret_door' && !wall ? gapSpot(cover, x, y) : null;
             const { axis, line, s, L, R } = best, ok = u => { const [l, r] = sides(axis, line, u); return same(l, L) && same(r, R); };
             let lo = s, hi = s;
             while (ok(lo - STEP)) lo -= STEP;
             while (ok(hi + STEP)) hi += STEP;
             hi += STEP;
+            if (wall) return { axis, line, lo, hi, L, R };
             let mid = (lo + hi) / 2;
             const ids = [...L, ...R], W = Math.min(...fs.filter(g => ids.includes(g.id) && g.pass).map(g => g.w), CELL);
             if (hi - lo > W) { const c = lo + Math.floor(((axis === 'v' ? y : x) - lo) / W) * W + W / 2; mid = Math.min(Math.max(c, lo + W / 2), hi - W / 2); }
@@ -892,6 +893,24 @@
                 }
                 return hit.every(p => ok.some(([sq, r]) => { let bi = 0, bd = Infinity; sq.forEach((s, i) => { const d = Math.hypot(s[0] - p[0], s[1] - p[1]); if (d < bd) { bd = d; bi = i; } }); return bi * STEP <= r; }));
             };
+            // door wall (dungeon_map.py _rock): a passage alongside a room with an ordinary or concealed door in their shared wall is joined, along that wall only (its whole contact run plus 10 ft past each end)
+            const walls = ctx.els.filter(e => ['door', 'concealed_door'].includes(e.type)).map(d => doorSpot(ctx, d, true)).filter(Boolean), runs = new Map();
+            const wallRun = (w, f, g) => {
+                const key = [w.axis, w.line, w.lo, f.id, g.id].join(), h = STEP / 2;
+                if (!runs.has(key)) {
+                    const at = (q, a, b) => q.polys.some(pp => inside(w.axis === 'v' ? [a, b] : [b, a], pp)), touch = b => (at(f, w.line - h, b) && at(g, w.line + h, b)) || (at(g, w.line - h, b) && at(f, w.line + h, b));
+                    let a0 = (w.lo + w.hi) / 2, a1 = a0;
+                    while (touch(a0 - h)) a0 -= STEP;
+                    while (touch(a1 + h)) a1 += STEP;
+                    runs.set(key, [a0, a1]);
+                }
+                return runs.get(key);
+            };
+            const onWall = (p, f, g) => walls.some(w => {
+                if (!((w.L.includes(f.id) && w.R.includes(g.id)) || (w.L.includes(g.id) && w.R.includes(f.id)))) return false;
+                const [a, b] = w.axis === 'v' ? p : [p[1], p[0]], [a0, a1] = wallRun(w, f, g);
+                return Math.abs(a - w.line) <= GAP && a0 - GAP <= b && b <= a1 + GAP;
+            });
             fs.forEach((f, i) => fs.slice(i + 1).forEach(g => {
                 if (!f.pass && !g.pass) return;
                 if (apart(f.box, g.box, GAP)) return;
@@ -904,18 +923,148 @@
                 const joins = [];
                 for (const [a, b] of [[f, g], [g, f]]) if (a.pass) a.pts.forEach(p => { if (near(p, b) <= TOL) joins.push([p, (GAP + hw(a) + hw(b)) / (b.pass ? 0.4 : 0.5) + hw(a) + hw(b)]); });
                 if (f.pass && g.pass) f.pts.slice(0, -1).forEach((a, i) => g.pts.slice(0, -1).forEach((c, k) => { const x = cross(a, f.pts[i + 1], c, g.pts[k + 1]); if (x) joins.push([x, (GAP + hw(f) + hw(g)) / 0.4 + hw(f) + hw(g)]); }));
-                const bad = [[f, g], [g, f]].flatMap(([A, B]) => edge(A).map(p => [p, near(p, B)]).filter(([p, d]) => d < GAP - TOL && !joins.some(([j, r]) => Math.hypot(p[0] - j[0], p[1] - j[1]) <= r)));
+                const bad = [[f, g], [g, f]].flatMap(([A, B]) => edge(A).map(p => [p, near(p, B)]).filter(([p, d]) => d < GAP - TOL && !joins.some(([j, r]) => Math.hypot(p[0] - j[0], p[1] - j[1]) <= r) && !onWall(p, f, g)));
                 if (bad.length) out.push({ rule: 'rock', x: mean(bad.map(b => b[0]), 0), y: mean(bad.map(b => b[0]), 1), low: Math.min(...bad.map(b => b[1])), a: f, b: g });
             }));
             return out;
         }
         // A pair is flagged only if it fails both as drawn and with the exporter's stubs taken off: the rules were written for the plan, not the stubbed drawing, and a short real leg looks just like a stub.
         const bothWays = (ctx, rule) => pairChecks(ctx).filter(p => p.rule === rule && pairChecks(ctx.rockCtx).some(q => q.rule === rule && q.a.el === p.a.el && q.b.el === p.b.el));
+        // _spacing (dungeon_map.py): Table I is rechecked every 30 ft (DMG p.170). Two events (side passage or crossing, turn, chamber entrance, stair, trap) under 30 ft apart along passage centre lines warn; a door is not an event.
+        // Works in feet on centre lines, as the Python does (ends snapped onto the line they meet, an end inside a room cut at its wall, doubled edges of 5 ft or less merged, events under 1 ft apart one point).
+        // The exporter grows a square stair half a cell back onto its entry floor (15 x 10 ft, entry end at x,y); the validator's stair is the 10 x 10 cell, so drop that 5 ft for the spacing check.
+        // ponytail: any 15 x 10 or 10 x 15 ft stairs is read that way.
+        function stairCell(f) {
+            const b = f.box.slice(), e = f.el;
+            if (f.kind !== 'stairs') return b;
+            const w = Math.abs(e.w), h = Math.abs(e.h), a = (w === 3 * CELL / 2 && h === CELL) ? [0, 2, Math.sign(e.w)] : (h === 3 * CELL / 2 && w === CELL) ? [1, 3, Math.sign(e.h)] : null;
+            if (a) a[2] > 0 ? b[a[0]] += CELL / 2 : b[a[1]] -= CELL / 2;
+            return b;
+        }
+        function spacingWarnings(ctx, gap = 30) {
+            const ps = ctx.fs.filter(f => f.pass && f.pts.length > 1 && f.pts.some(p => p.join() !== f.pts[0].join())), hw = f => f.w / U / 2, TOLF = 0.5;
+            const V = new Map(ps.map(f => [f, f.pts.map(p => [p[0] / U, p[1] / U])])), tag = new Map(), pt = new Map();
+            const key = p => { const q = [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10], k = q.join(); pt.set(k, q); return k; };
+            const dist = (p, f) => {   // feet from p to a space's floor (0 = on or inside); rooms by box, as _dist does
+                if (f.kind === 'room' || f.kind === 'stairs') { const [x0, y0, x1, y1] = stairCell(f).map(v => v / U); return Math.hypot(Math.max(x0 - p[0], 0, p[0] - x1), Math.max(y0 - p[1], 0, p[1] - y1)); }
+                const q = [p[0] * U, p[1] * U];
+                return f.polys.some(pp => inside(q, pp)) ? 0 : Math.min(...f.polys.flatMap(pp => edgesOf(pp).map(([a, b]) => segd(q, a, b)))) / U;
+            };
+            // Python zips the live list against a copy of itself, so an insert mid-loop shifts the pairs: kept, for parity.
+            const zipLive = (v, fn) => { const snap = v.slice(1); for (let i = 0; i < v.length && i < snap.length; i++) fn(v[i], snap[i]); };
+            const put = (f, q) => {
+                const v = V.get(f);
+                for (let i = 0; i + 1 < v.length; i++) if (segd(q, v[i], v[i + 1]) < 0.01) { if (key(q) !== key(v[i]) && key(q) !== key(v[i + 1])) v.splice(i + 1, 0, q); return; }
+            };
+            const nearest = (q, g) => {
+                let best = [1e9, null];
+                zipLive(V.get(g), (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / ((dx * dx + dy * dy) || 1))), r = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(q[0] - r[0], q[1] - r[1]); if (d < best[0]) best = [d, r]; });
+                return best;
+            };
+            const addTag = (k, t) => { if (!tag.has(k)) tag.set(k, new Set()); tag.get(k).add(t); };
+            ps.forEach((f, i) => ps.slice(i + 1).forEach(g => zipLive(V.get(f), (a, b) => zipLive(V.get(g), (c, d) => { const x = cross(a, b, c, d); if (x) { put(f, x); put(g, x); } }))));
+            const spaces = ctx.fs.filter(g => !g.pass);
+            ps.forEach(f => {   // ends: into a space (an entrance), else onto a passage
+                const v = V.get(f);
+                [0, -1].forEach(end => {
+                    const ei = end < 0 ? v.length - 1 : 0;
+                    let e = v[ei], nb = v[end === 0 ? 1 : v.length - 2];
+                    const onSpace = p => spaces.some(g => dist(p, g) <= TOLF);
+                    while (v.length > 2 && Math.hypot(e[0] - nb[0], e[1] - nb[1]) <= hw(f) + TOLF && !onSpace(e) && onSpace(nb)) { v.splice(end < 0 ? v.length - 1 : 0, 1); e = v[end < 0 ? v.length - 1 : 0]; nb = v[end === 0 ? 1 : v.length - 2]; }   // a stub run on past a space's wall, onto a passage beyond: the plan ends at the wall
+                    const sp = spaces.find(g => dist(e, g) <= TOLF);
+                    if (sp) {
+                        while (v.length > 2 && dist(nb, sp) < 1e-6) { v.splice(end < 0 ? v.length - 1 : 0, 1); e = v[end < 0 ? v.length - 1 : 0]; nb = v[end === 0 ? 1 : v.length - 2]; }   // the exporter's stub run on into the room: drop the points inside it, as if the passage ended at the wall
+                        if (dist(e, sp) < 1e-6) {   // cut at the wall: walk back out
+                            const ei = end < 0 ? v.length - 1 : 0;
+                            const L = Math.hypot(nb[0] - e[0], nb[1] - e[1]) || 1; let t = 0;
+                            while (t < L && dist([e[0] + (nb[0] - e[0]) * t / L, e[1] + (nb[1] - e[1]) * t / L], sp) < 1e-6) t += 0.1;
+                            e = [e[0] + (nb[0] - e[0]) * t / L, e[1] + (nb[1] - e[1]) * t / L]; v[ei] = e;
+                        }
+                        addTag(key(e), sp.kind === 'stairs' ? 'stair' : 'chamber');
+                        return;
+                    }
+                    const near = ps.filter(g => g !== f).map(g => [nearest(e, g), g]).filter(([r, g]) => r[0] <= hw(g) + TOLF);
+                    if (near.length) { const [[, q], g] = near.reduce((m, r) => r[0][0] < m[0][0] ? r : m); v[ei] = q; put(g, q); }
+                });
+            });
+            ctx.els.filter(m => m.type === 'trap_door').forEach(m => {   // traps sit on a passage
+                const c = [Math.floor(m.x / U / 10) * 10 + 5, Math.floor(m.y / U / 10) * 10 + 5];
+                const near = ps.map(g => [nearest(c, g), g]).filter(([r, g]) => r[0] <= hw(g) + 5);
+                if (near.length) { const [[, q], g] = near.reduce((m2, r) => r[0][0] < m2[0][0] ? r : m2); put(g, q); addTag(key(q), 'trap'); }
+            });
+            const edges = new Map(), uf = new Map();
+            const find = k => { while ((uf.has(k) ? uf.get(k) : (uf.set(k, k), k)) !== k) k = uf.get(k); return k; };
+            const dd = (a, b) => Math.hypot(pt.get(a)[0] - pt.get(b)[0], pt.get(a)[1] - pt.get(b)[1]);
+            ps.forEach(f => zipLive(V.get(f), (a, b) => { const ka = key(a), kb = key(b); if (ka !== kb) { const e = [ka, kb].sort().join('|'); if (!edges.has(e)) edges.set(e, { k: [ka, kb], fs: new Set() }); edges.get(e).fs.add(f); } }));
+            edges.forEach(({ k: [a, b], fs }) => { if (fs.size > 1 && dd(a, b) <= 5) { const ra = find(a), rb = find(b), [lo, hi] = [ra, rb].sort((p, q) => lt(pt.get(p), pt.get(q)) ? -1 : 1); uf.set(hi, lo); } });   // ponytail: Python shows whichever of the two its set order gives; this shows the lower-left one
+            const adj = new Map(), link = (a, b) => { if (!adj.has(a)) adj.set(a, new Set()); adj.get(a).add(b); };
+            edges.forEach(({ k, fs }) => { const [a, b] = k.map(find); if (a !== b) { link(a, b); link(b, a); } });
+            const tags = new Map(); tag.forEach((t, k) => { const r = find(k); if (!tags.has(r)) tags.set(r, new Set()); t.forEach(x => tags.get(r).add(x)); });
+            const kinds = new Map([...adj.keys()].map(n => {
+                if (tags.has(n) && tags.get(n).size) return [n, [...tags.get(n)].sort()[0]];
+                const nb = [...adj.get(n)];
+                if (nb.length >= 3) return [n, 'junction'];
+                if (nb.length === 2) { const [a, b] = nb.sort().map(k => pt.get(k)), c = pt.get(n), u = [c[0] - a[0], c[1] - a[1]], w = [b[0] - c[0], b[1] - c[1]]; if (Math.abs(u[0] * w[1] - u[1] * w[0]) > 0.087 * Math.hypot(...u) * Math.hypot(...w) || u[0] * w[0] + u[1] * w[1] < 0) return [n, 'turn']; }
+                return [n, null];
+            }));
+            const out = [], seen = new Set(), at = k => pt.get(k).map(v => +v.toFixed(1));
+            adj.forEach((nbs, a) => {
+                if (!kinds.get(a)) return;
+                nbs.forEach(b => {
+                    let prev = a, cur = b, d = dd(a, b);
+                    while (!kinds.get(cur) && adj.get(cur).size === 2) { const nx = [...adj.get(cur)].find(n => n !== prev); prev = cur; cur = nx; d += dd(prev, cur); }
+                    const pair = [a, cur].sort().join('|');
+                    if (kinds.get(cur) && cur !== a && d >= 1 && d < gap - 0.5 && !seen.has(pair)) {
+                        seen.add(pair);
+                        out.push({ x: pt.get(a)[0] * U, y: pt.get(a)[1] * U, msg: `${kinds.get(a)} at (${at(a)}) and ${kinds.get(cur)} at (${at(cur)}) ft are ${Math.round(d)} ft apart along a passage: Table I is rechecked after 30 ft (DMG p.170)` });
+                    }
+                });
+            });
+            return out;
+        }
+
+        // _blobs (dungeon_map.py): passages 20 ft or wider that read as an unlabelled room. Rasterised at 2.5 ft.
+        // (1) joined wide-passage floor over 1,250 sq ft in a 40 x 40 ft window (a 20 ft T is exactly 1,200 and passes); (2) two wide passages overlapping more than 30 ft both ways.
+        function blobWarnings(ctx, wide = 20, area = 1250, window = 40, overlap = 30) {
+            const ps = ctx.fs.filter(f => f.pass && f.w >= wide * U && f.pts.length > 1), S = STEP, cells = new Map(), n = Math.floor(window * U / S), out = [];
+            ps.forEach(f => f.polys.forEach(q => {
+                const [x0, y0, x1, y1] = bboxOf([q]);
+                for (let i = Math.floor(x0 / S); i <= Math.floor(x1 / S); i++) for (let j = Math.floor(y0 / S); j <= Math.floor(y1 / S); j++)
+                    if (inside([(i + .5) * S, (j + .5) * S], q)) { const k = i + ',' + j; if (!cells.has(k)) cells.set(k, { i, j, s: new Set() }); cells.get(k).s.add(f); }
+            }));
+            const all = [...cells.values()], ext = (c, a) => (Math.max(...c.map(v => v[a])) - Math.min(...c.map(v => v[a])) + 1) * S / U;
+            ps.forEach((f, a) => ps.slice(a + 1).forEach(g => {
+                const both = all.filter(c => c.s.has(f) && c.s.has(g));
+                if (both.length && ext(both, 'i') > overlap && ext(both, 'j') > overlap) out.push({ els: [f.el, g.el], x: both[0].i * S, y: both[0].j * S, msg: `Two wide passages overlap ${ext(both, 'i')} x ${ext(both, 'j')} ft near (${ft(both[0].i * S)}, ${ft(both[0].j * S)}) ft: reads as a room, so make it a numbered area or spread them apart` });
+            }));
+            const todo = new Set(cells.keys());
+            while (todo.size) {
+                const first = todo.values().next().value; todo.delete(first);
+                const q = [first], comp = [];
+                while (q.length) {
+                    const c = cells.get(q.shift()); comp.push(c);
+                    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([di, dj]) => { const m = (c.i + di) + ',' + (c.j + dj); if (todo.has(m)) { todo.delete(m); q.push(m); } });
+                }
+                const x0 = Math.min(...comp.map(c => c.i)) - n, y0 = Math.min(...comp.map(c => c.j)) - n, W = Math.max(...comp.map(c => c.i)) - x0 + n + 1, H = Math.max(...comp.map(c => c.j)) - y0 + n + 1;
+                const set = new Set(comp.map(c => c.i + ',' + c.j)), P = Array.from({ length: H + 1 }, () => new Array(W + 1).fill(0));
+                for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) P[y + 1][x + 1] = P[y][x + 1] + P[y + 1][x] - P[y][x] + (set.has((x + x0) + ',' + (y + y0)) ? 1 : 0);
+                let best = [-1, 0, 0];   // Python's max() on (count, (x, y)): the larger count, then the larger x, then y
+                for (let y = 0; y <= H - n; y++) for (let x = 0; x <= W - n; x++) { const c = P[y + n][x + n] - P[y][x + n] - P[y + n][x] + P[y][x], t = [c, x + x0, y + y0]; if (c > best[0] || (c === best[0] && (t[1] > best[1] || (t[1] === best[1] && t[2] > best[2])))) best = t; }
+                const els = [...new Set(comp.flatMap(c => [...c.s]))], sq = best[0] * (S / U) * (S / U);
+                if (sq >= area && els.length > 1) out.push({ els: els.map(f => f.el), x: best[1] * S, y: best[2] * S, msg: `Wide passages form ${Math.round(sq)} sq ft of open floor in a ${window} x ${window} ft window near (${ft(best[1] * S)}, ${ft(best[2] * S)}) ft: reads as an unlabelled room` });
+            }
+            return out;
+        }
+        const warn = (rule, o) => Object.assign(flag(rule, o.msg, o.x, o.y, o.els || []), { warn: true });
+
         const FLAGS = [
             ctx => bothWays(ctx, 'rock').map(p => flag('rock', `${p.low <= TOL ? 'Overlap' : ft(p.low) + ' ft of rock'} between two features that do not join, near (${ft(p.x)}, ${ft(p.y)}) ft: keep 10 ft of rock`, p.x, p.y, [p.a.el, p.b.el])),
             ctx => bothWays(ctx, 'cut').map(p => flag('cut', `A room cuts into the side of a passage near (${ft(p.x)}, ${ft(p.y)}) ft: a room may meet a passage only at its end`, p.x, p.y, [p.a.el, p.b.el])),
             ctx => ctx.els.filter(e => DOORS.includes(e.type) && !doorSpot(ctx, e) && !midDiagonalDoor(ctx, e)).map(e => flag('door', `${e.type.replace('_', ' ')} at (${ft(e.x)}, ${ft(e.y)}) ft has no wall to sit in${e.type === 'secret_door' ? ' (needs a wall shared by two features, or 20 ft of rock or less between two)' : ''}`, e.x, e.y, [e])),
             ctx => ctx.els.filter(e => e.type === 'rect' && [e.x, e.y, e.w, e.h].some(v => Math.abs(v / CELL - Math.round(v / CELL)) > 0.01)).map(e => flag('grid', `Room at (${ft(Math.min(e.x, e.x + e.w))}, ${ft(Math.min(e.y, e.y + e.h))}) ft, ${ft(Math.abs(e.w))} x ${ft(Math.abs(e.h))} ft, is off the 10 ft grid`, e.x + e.w / 2, e.y + e.h / 2, [e])),
+            // warnings (flag.warn): after the faults
+            ctx => spacingWarnings(ctx).map(o => warn('spacing', o)),
+            ctx => blobWarnings(ctx).map(o => warn('blobs', o)),
         ];
 
         // The exporter's end stubs (half a width long, drawn over the floor they run into) are not part of the plan the rock rules were written for: leave them off the rock check.
@@ -2217,8 +2366,9 @@
 
     // Tidy flags: a red outline round each flagged element and a ring at the fault (world px; flags hold copies, so they never go stale in memory)
     function drawTidyFlags(c, s) {
-        c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 3 / s; c.setLineDash([]);
+        c.save(); c.lineWidth = 3 / s; c.setLineDash([]);
         tidyFlags.forEach(f => {
+            c.strokeStyle = f.warn ? '#f59e0b' : '#ef4444'; // warnings amber, faults red
             f.els.forEach(el => {
                 const p = new Path2D();
                 if (el.type === 'rect') p.rect(Math.min(el.x, el.x + el.w) - 2, Math.min(el.y, el.y + el.h) - 2, Math.abs(el.w) + 4, Math.abs(el.h) + 4);
@@ -2244,11 +2394,15 @@
         clearTidyFlags();
         selectedElement = null; dragLinkedEls = [];
         tidyFlags = r.flags;
-        const n = r.counts, said = [[n.doors, 'door(s) snapped'], [n.traps, 'trap(s) centred'], [n.ends, 'diagonal/shape end(s) run on'], [n.walls, 'door wall line(s)'], [n.labels, 'width label(s)']].filter(a => changed && a[0]).map(a => `${a[0]} ${a[1]}`);
-        document.getElementById('tidy-summary').textContent = (said.length ? 'Done: ' + said.join(', ') + '. ' : 'Nothing to change. ') + (r.flags.length ? `${r.flags.length} to check by hand (red):` : 'No faults flagged.');
+        const nw = r.flags.filter(f => f.warn).length, n = r.counts, said = [[n.doors, 'door(s) snapped'], [n.traps, 'trap(s) centred'], [n.ends, 'diagonal/shape end(s) run on'], [n.walls, 'door wall line(s)'], [n.labels, 'width label(s)']].filter(a => changed && a[0]).map(a => `${a[0]} ${a[1]}`);
+        document.getElementById('tidy-summary').textContent = (said.length ? 'Done: ' + said.join(', ') + '. ' : 'Nothing to change. ') + (r.flags.length ? [r.flags.length - nw ? `${r.flags.length - nw} fault(s) (red)` : '', nw ? `${nw} warning(s) (amber)` : ''].filter(Boolean).join(' and ') + ' to check by hand:' : 'No faults flagged.');
         const ul = document.getElementById('tidy-list'); ul.innerHTML = '';
-        r.flags.forEach(f => { const li = document.createElement('li'); li.className = 'cursor-pointer hover:text-white text-muted'; li.textContent = f.msg; li.title = 'Click to centre';
+        const MAXW = 8; let shownW = 0; // faults first (red), then warnings (amber); long warning lists are capped
+        r.flags.slice().sort((a, b) => !!a.warn - !!b.warn).forEach(f => {
+            if (f.warn && ++shownW > MAXW) return;
+            const li = document.createElement('li'); li.className = 'cursor-pointer hover:text-white ' + (f.warn ? '' : 'text-muted'); if (f.warn) li.style.color = '#f59e0b'; li.textContent = (f.warn ? 'Warning: ' : '') + f.msg; li.title = 'Click to centre';
             li.onclick = () => { panX = canvas.width / 2 - f.x * scale; panY = canvas.height / 2 - f.y * scale; render(); }; ul.appendChild(li); });
+        if (nw > MAXW) { const li = document.createElement('li'); li.style.color = '#f59e0b'; li.textContent = `and ${nw - MAXW} more warning(s): all are ringed in amber on the map`; ul.appendChild(li); }
         document.getElementById('tidy-panel').classList.remove('hidden');
         renderStackUI(); render();
     }

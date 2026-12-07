@@ -319,3 +319,19 @@ The **Tidy** button (hotkey `G`) adds no required fields; old maps load unchange
 - Tidy also edits in place: `x`/`y`/`dir`/`rotation` of doors, secret/concealed doors and traps, and the end points of `corridor` elements (a stub point or a run-on).
 
 These two fields are what the LAIRED exporter (`to_mapper.py`) writes too, so exported and tidied maps agree. Flags are not saved.
+
+### Tidy flags added in v1.9.0 (flags only, nothing moves; ported from `dungeon_map.py validate()` in 1E-LAIRED)
+
+Faults are red, listed first. Warnings are amber, listed after (the list shows 8, then "and N more"; every warning is still ringed on the map).
+
+- **door wall** (exempts the `rock` fault): a passage alongside a room or cave with a `door` or `concealed_door` in their shared wall counts as joined, along that wall only (its whole contact run plus 10 ft past each end). DMG p.170 Table II, DMG p.95. (The Mapper has no one-way door.)
+- **spacing** (warning): Table I is checked every 30 ft along a passage (DMG p.170). Two events under 30 ft apart along passage centre lines warn. Events: a side passage or crossing, a turn, a chamber entrance, a stair, a trap door. A door is not an event.
+- **blobs** (warning): passages 20 ft or wider, joined, holding over 1,250 sq ft in a 40 x 40 ft window (a lone 20 ft T is exactly 1,200 and passes), or two wide passages overlapping more than 30 ft both ways.
+- **grid** (fault, unchanged): checked on `rect` rooms only. The Python also checks the box of an oval, diamond or n-gon room; Tidy does not.
+
+Interpretations, for TB to confirm:
+- The exporter's stubs: a stair the exporter grew to 15 x 10 ft (half a cell back onto its entry floor) is read as the 10 x 10 cell for spacing; a stub run on past a room's wall is dropped so the passage ends at the wall, as in the Python.
+- Where two centre lines overlap within 5 ft the Python merges them into one event and shows whichever point its set order gives; Tidy shows the lower-left one. Counts match; a coordinate in a message can differ by a few feet.
+- Only `trap_door` counts as a trap event (not `secret_trap`), as the Python counts `trap_door` and `chute`.
+- Parity: `test/tidy.test.js` runs the Python validator live on orc-1 level 1 and 2 and requires the same spacing and blob counts (6 and 0; 25 and 1 at the time of writing).
+

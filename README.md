@@ -137,6 +137,7 @@ If you clear your site data / localStorage, the autosaved map will be removed.
 - v1.7.6: corridors always snap to 8 directions (diagonal switch removed) and draw as one mitred outline so walls meet at bends; DIAG width defaults to STR / sqrt 2.
 - v1.7.7: Cave style for corridors (STYLE on the corridor tool, or in the move panel, with Reshape) and a random Cave room shape on the Room tool. Seeded, so a map reloads with the same shapes; Reshape rerolls.
 - v1.8.0: Tidy button (`G`): snaps doors, traps and diagonal ends to the book rules and flags rock, side-cut, wall-less door and off-grid faults. See `DM_JSON_EXPORT_IMPORT.md` (Tidy fields) and `test/tidy.test.js`.
+- v1.9.0: Tidy flags door-wall exemption for the rock fault, and amber warnings for Table I spacing (events under 30 ft apart) and wide-passage blobs, ported from the LAIRED validator. Flags only. See `DM_JSON_EXPORT_IMPORT.md` and `test/tidy.test.js` (checks parity with the Python live).
 
 ## Tidy: interpretations and limits (for TB)
 
