@@ -21,7 +21,7 @@
         <i class="fa-solid fa-dungeon text-accent text-xl"></i>
         <div class="flex flex-col leading-none">
             <span class="font-bold font-serif tracking-widest text-sm" style="color: var(--ui-text)">DUNGEON MAPPER 1E</span>
-            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.7.7</span>
+            <span class="text-[10px] text-muted font-mono tracking-wider mt-1">v1.8.0</span>
         </div>
     </div>
 
@@ -57,6 +57,16 @@
         <div class="tool-btn" data-tool="text" title="Text Label"><i class="fas fa-font"></i><span class="hotkey-badge">T</span></div>
         <div class="divider"></div>
         <div class="tool-btn danger" data-tool="eraser" title="Eraser"><i class="fas fa-eraser"></i><span class="hotkey-badge">E</span></div>
+        <div class="divider"></div>
+        <div class="tool-btn" id="btn-tidy" title="Tidy this level: snap doors and traps, fix diagonal ends, flag faults (one undo step)"><i class="fas fa-broom"></i><span class="hotkey-badge">G</span></div>
+    </div>
+
+    <!-- Tidy report -->
+    <div id="tidy-panel" class="absolute bottom-20 right-4 glass-panel p-3 hidden pointer-events-auto shadow-2xl text-xs" style="width: 340px; max-height: 45vh; overflow-y: auto;">
+        <div class="flex items-center gap-2 mb-1"><i class="fas fa-broom text-accent"></i><b class="tracking-widest">TIDY</b>
+            <button id="btn-tidy-close" class="ml-auto text-muted hover:text-white" title="Close"><i class="fas fa-times"></i></button></div>
+        <div id="tidy-summary" class="mb-1"></div>
+        <ul id="tidy-list" class="space-y-1"></ul>
     </div>
 
     <!-- Properties Panels at Bottom Left -->
@@ -700,9 +710,268 @@
     let currentTheme = THEMES[settings.theme];
     let streamPattern = null;
 
+    // <TIDY> DOM-free. Ported from 1E-LAIRED TOOLS/mapgen to_mapper.py + dungeon_map.py (Python works in feet, this in px: 1 ft = 2 px).
+    // Tidy.run(elements) mutates doors/traps/corridor ends in place and returns {add, remove, counts, flags}; the app applies add/remove per layer.
+    const Tidy = (() => {
+        const U = 2, STEP = 2.5 * U, TOL = 0.5 * U, CELL = 10 * U, REACH = 20 * U, GAP = 10 * U;
+        const DOORS = ['door', 'secret_door', 'concealed_door'], TRAPS = ['trap_door', 'secret_trap'];
+        const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 10000) / 10000;
+        const mod = (a, m) => ((a % m) + m) % m;
+        const inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [x1, y1] = poly[j], [x2, y2] = poly[i]; if ((y1 > p[1]) !== (y2 > p[1]) && p[0] < x1 + (p[1] - y1) * (x2 - x1) / (y2 - y1)) c = !c; } return c; };
+        const segd = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ((dx * dx + dy * dy) || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+        const same = (A, B) => A.join() === B.join(), meets = (A, B) => A.some(i => B.includes(i));
+        const cross = (a, b, c, d) => { const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]; if (!den) return null; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return (t >= 0 && t <= 1 && u >= 0 && u <= 1) ? [a[0] + t * r[0], a[1] + t * r[1]] : null; };
+        const edgesOf = poly => poly.map((a, i) => [a, poly[(i + 1) % poly.length]]);
+        const bboxOf = polys => { const P = polys.flat(); return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]; };
+        const lt = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+        const apart = (a, b, g) => a[0] - b[2] > g || b[0] - a[2] > g || a[1] - b[3] > g || b[1] - a[3] > g;
+
+        // Every floor element as a feature: kind room (rect), shape (poly/diamond/oval/ngon), tunnel (poly tunnel:true), corr, stairs.
+        function build(els, bare) {   // bare: Map el -> centreline with the exporter's stubs and run-ons taken off (for the rock rules)
+            const fs = [];
+            els.forEach(el => {
+                let f = null;
+                const box = () => { const x = Math.min(el.x, el.x + el.w), y = Math.min(el.y, el.y + el.h), w = Math.abs(el.w), h = Math.abs(el.h); return { x, y, w, h }; };
+                if (el.type === 'rect' || el.type === 'stairs_up' || el.type === 'stairs_down') {
+                    const b = box(); f = { kind: el.type === 'rect' ? 'room' : 'stairs', polys: [[[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]] };
+                } else if (el.type === 'diamond' || el.type === 'oval' || el.type === 'ngon') {
+                    const b = box(), cx = b.x + b.w / 2, cy = b.y + b.h / 2, n = el.type === 'diamond' ? 4 : el.type === 'oval' ? 32 : Math.max(3, Math.min(12, Math.trunc(Number(el.sides) || 6)));
+                    const rot = el.type === 'ngon' ? (el.rotation || 0) : 0;
+                    f = { kind: 'shape', polys: [Array.from({ length: n }, (_, i) => { const a = rot + i * 2 * Math.PI / n - Math.PI / 2; return [cx + Math.cos(a) * b.w / 2, cy + Math.sin(a) * b.h / 2]; })] };
+                } else if (el.type === 'poly' && Array.isArray(el.points) && el.points.length > 2) {
+                    f = { kind: el.tunnel ? 'tunnel' : 'shape', polys: [el.points.map(p => [p.x, p.y])] };
+                } else if (el.type === 'corridor' && Array.isArray(el.points) && el.points.length > 1) {
+                    const w = el.w || CELL, pts = el.points.map(p => [p.x, p.y]), polys = [];
+                    const fp = (bare && bare.get(el)) || pts;
+                    for (let i = 0; i + 1 < fp.length; i++) {
+                        const [ax, ay] = fp[i], [bx, by] = fp[i + 1], L = Math.hypot(bx - ax, by - ay) || 1, hw = w / 2, nx = -(by - ay) / L * hw, ny = (bx - ax) / L * hw;
+                        polys.push([[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]]);
+                    }
+                    f = { kind: 'corr', polys, pts: fp, w };
+                }
+                if (!f) return;
+                f.el = el; f.id = fs.length; f.box = bboxOf(f.polys);
+                f.pass = f.kind === 'corr'; f.solid = f.kind !== 'stairs';
+                f.shaped = f.kind === 'shape'; f.roomish = f.kind === 'room' || f.kind === 'shape';
+                fs.push(f);
+            });
+            const cover = (x, y) => fs.filter(f => x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && f.polys.some(p => inside([x, y], p))).map(f => f.id);
+            return { fs, cover, floor: (x, y) => cover(x, y).length > 0 };
+        }
+
+        // door_spot (dungeon_map.py): the wall a door closes, centred on the opening, bar across the way through.
+        function doorSpot(ctx, d) {
+            const { fs, cover } = ctx, x = d.x, y = d.y, h = STEP / 2;
+            const sides = (axis, line, s) => axis === 'v' ? [cover(line - h, s + h), cover(line + h, s + h)] : [cover(s + h, line - h), cover(s + h, line + h)];
+            let best = null;
+            for (const [axis, a, b] of [['v', x, y], ['h', y, x]])
+                for (let i = Math.floor((a - 2 * STEP) / STEP); i <= Math.ceil((a + 2 * STEP) / STEP); i++)
+                    for (let j = Math.floor((b - 2 * STEP) / STEP) - 1; j <= Math.ceil((b + 2 * STEP) / STEP); j++) {
+                        const line = i * STEP, s = j * STEP, dd = Math.hypot(a - line, Math.max(s - b, 0, b - s - STEP));
+                        if (dd > 2 * STEP) continue;
+                        const [L, R] = sides(axis, line, s);
+                        if (!(L.length && R.length && !meets(L, R))) continue;
+                        if (!best || dd < best.d || (dd === best.d && axis < best.axis)) best = { d: dd, axis, line, s, L, R };
+                    }
+            if (!best) return d.type === 'secret_door' ? gapSpot(cover, x, y) : null;
+            const { axis, line, s, L, R } = best, ok = u => { const [l, r] = sides(axis, line, u); return same(l, L) && same(r, R); };
+            let lo = s, hi = s;
+            while (ok(lo - STEP)) lo -= STEP;
+            while (ok(hi + STEP)) hi += STEP;
+            hi += STEP;
+            let mid = (lo + hi) / 2;
+            const ids = [...L, ...R], W = Math.min(...fs.filter(g => ids.includes(g.id) && g.pass).map(g => g.w), CELL);
+            if (hi - lo > W) { const c = lo + Math.floor(((axis === 'v' ? y : x) - lo) / W) * W + W / 2; mid = Math.min(Math.max(c, lo + W / 2), hi - W / 2); }
+            return axis === 'v' ? { x: line, y: mid, dir: 'v' } : { x: mid, y: line, dir: 'h' };
+        }
+        // _gap_spot: a secret door in up to 20 ft of rock between two features' floors, centred on the gap.
+        function gapSpot(cover, x, y) {
+            const h = STEP / 2; let best = null;
+            for (const ax of [0, 1]) {
+                const [a, b] = ax === 0 ? [x, y] : [y, x], at = ax === 0 ? (u, v) => cover(u, v) : (u, v) => cover(v, u);
+                for (const c of [...new Set([Math.floor(b / STEP) * STEP + h, Math.ceil(b / STEP) * STEP - h])].sort((p, q) => p - q)) {
+                    const ends = [];
+                    for (const sgn of [-1, 1]) {
+                        let u = (sgn < 0 ? Math.ceil(a / STEP) - 1 : Math.floor(a / STEP)) * STEP + h, n = 0;
+                        while (!at(u, c).length && n <= REACH / STEP + 1) { u += sgn * STEP; n++; }
+                        ends.push([u - sgn * h, at(u, c)]);
+                    }
+                    const [[lo, A], [hi, B]] = ends;
+                    if (!A.length || !B.length || meets(A, B) || !(hi - lo > 0 && hi - lo <= REACH)) continue;
+                    const span = (edge, side, F) => { const u = edge + side * h; let p = c, q = c; while (p > b - 100 * U && same(at(u, p - STEP), F)) p -= STEP; while (q < b + 100 * U && same(at(u, q + STEP), F)) q += STEP; return [p - h, q + h]; };
+                    const sa = span(lo, -1, A), sb = span(hi, 1, B), nar = (sb[1] - sb[0] < sa[1] - sa[0]) ? sb : sa, ov = [Math.max(sa[0], sb[0]), Math.min(sa[1], sb[1])];
+                    let m = (nar[0] + nar[1]) / 2;
+                    if (!(ov[0] < m && m < ov[1]) && ov[0] < ov[1]) m = (ov[0] + ov[1]) / 2;
+                    const cand = [hi - lo, Math.abs((lo + hi) / 2 - a), ax, (lo + hi) / 2, m];
+                    if (!best || lt(cand, best)) best = cand;
+                }
+            }
+            if (!best) return null;
+            const [, , ax, g, m] = best;
+            return ax === 0 ? { x: g, y: m, dir: 'v' } : { x: m, y: g, dir: 'h' };
+        }
+
+        // door_wall (to_mapper.py): wall lines either side of a door's 10 ft leaf, out to where the opening ends. [[x1,y1],[x2,y2]] each.
+        function doorWall(ctx, x, y, dir) {
+            const both = dir === 'v' ? t => ctx.floor(x - U, t) && ctx.floor(x + U, t) : t => ctx.floor(t, y - U) && ctx.floor(t, y + U);
+            const c = dir === 'v' ? y : x, out = [];
+            for (const sgn of [1, -1]) {
+                const t = c + sgn * CELL / 2; let end = t;
+                while (both(end + sgn * STEP / 2)) end += sgn * STEP;
+                if (Math.abs(end - t) >= STEP) out.push(dir === 'v' ? [[x, t], [x, end]] : [[t, y], [end, y]]);
+            }
+            return out;
+        }
+
+        // trap_spot / mid_diagonal_door (to_mapper.py): centred on the passage centre line, turned square to it (45 degrees on a diagonal; radians).
+        function trapSpot(ctx, p, door) {
+            let best = null;
+            ctx.fs.filter(g => g.pass).forEach(g => g.pts.slice(0, -1).forEach((a, i) => { const b = g.pts[i + 1], d = segd([p.x, p.y], a, b); if (d <= g.w / 2 && (!best || d < best[0])) best = [d, a, b]; }));
+            if (!best) return null;
+            const [, [ax, ay], [bx, by]] = best, dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / ((dx * dx + dy * dy) || 1)));
+            const rot = mod(Math.atan2(dy, dx), Math.PI / 2), diag = Math.min(rot, Math.PI / 2 - rot) > 1e-6;
+            return { x: r2(ax + t * dx), y: r2(ay + t * dy), rot: diag ? (door ? r4(mod(Math.atan2(dy, dx) + Math.PI / 2, Math.PI)) : r4(Math.PI / 4)) : 0 };
+        }
+        function midDiagonalDoor(ctx, d) {
+            const ts = trapSpot(ctx, d, true);
+            if (!(ts && ts.rot)) return null;
+            for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1])
+                if (ctx.fs.some(g => g.roomish && g.polys.some(p => inside([d.x + i * 5 * U, d.y + j * 5 * U], p)))) return null;
+            return ts;
+        }
+
+        // diag_ends + into_shapes (to_mapper.py): new point list for a corridor, or null when unchanged.
+        function corridorEnds(ctx, f) {
+            const pts = f.pts.map(p => p.slice()), h = f.w / 2;
+            const others = ctx.fs.filter(g => g !== f && !g.shaped && g.kind !== 'stairs').flatMap(g => g.polys);
+            const floor = (x, y) => others.some(p => inside([x, y], p));
+            const shapes = ctx.fs.filter(g => g.shaped), intoShape = (x, y) => shapes.some(g => inside([x, y], g.polys[0]));
+            let changed = false;
+            for (const [end, prev] of [[0, 1], [-1, -2]]) {
+                const e = pts.at(end), q = pts.at(prev), [ex, ey] = e, sx = Math.sign(ex - q[0]), sy = Math.sign(ey - q[1]);
+                if (intoShape(ex + sx * U, ey + sy * U) || !(sx && sy) || !floor(ex + sx * U, ey + sy * U)) continue;
+                if (floor(ex - sx * U, ey - sy * U)) continue;   // ponytail: end already well inside floor (a stub run on earlier): leave it, keeps Tidy repeatable
+                const k = h / Math.SQRT2;
+                if (floor(ex - sy * k, ey + sx * k) && floor(ex + sy * k, ey - sx * k)) continue;
+                const vert = floor(ex + sx * U, ey - sy * U), horiz = floor(ex - sx * U, ey + sy * U);
+                const stub = vert && !horiz ? [ex + sx * h, ey] : horiz && !vert ? [ex, ey + sy * h] : [ex + sx * h / Math.SQRT2, ey + sy * h / Math.SQRT2];
+                end === 0 ? pts.unshift(stub.map(r2)) : pts.push(stub.map(r2)); changed = true;
+            }
+            for (const [end, prev] of [[0, 1], [-1, -2]]) {   // into_shapes: a poly's wall is slanted or curved, so run on half the width
+                const [ex, ey] = pts.at(end), [qx, qy] = pts.at(prev), L = Math.hypot(ex - qx, ey - qy);
+                if (!L) continue;
+                const ux = (ex - qx) / L, uy = (ey - qy) / L;
+                if (intoShape(ex + ux * U, ey + uy * U) && !intoShape(ex - ux * h / 2, ey - uy * h / 2)) { pts[end < 0 ? pts.length + end : end] = [r2(ex + ux * h), r2(ey + uy * h)]; changed = true; }
+            }
+            return changed ? pts : null;
+        }
+
+        // ---- flag-only checks: each is small, takes ctx, returns [{rule, msg, x, y, els}]. Add more to FLAGS. ----
+        const ft = v => Math.round(v / U);
+        const flag = (rule, msg, x, y, els) => ({ rule, msg, x, y, els: els.map(e => JSON.parse(JSON.stringify(e))) });
+
+        // _rock: pairs of features that do not join keep 10 ft of rock; a room may meet a passage only at its end. One scan, two rules.
+        function pairChecks(ctx) {
+            if (ctx.pairs) return ctx.pairs;
+            const out = ctx.pairs = [], fs = ctx.fs.filter(f => f.solid);
+            const edge = f => f.edgePts || (f.edgePts = f.polys.flatMap(q => edgesOf(q).flatMap(([a, b]) => { const n = Math.max(1, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); return Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); })));
+            const near = (p, f) => f.polys.some(q => inside(p, q)) ? 0 : Math.min(...f.polys.flatMap(q => edgesOf(q).map(([a, b]) => segd(p, a, b))));
+            const solidAt = (f, x, y) => f.polys.some(q => inside([x, y], q));
+            const enclosed = (f, p) => [[.5, 0], [-.5, 0], [0, .5], [0, -.5]].every(([i, j]) => solidAt(f, p[0] + i * U, p[1] + j * U));
+            const secrets = ctx.els.filter(e => e.type === 'secret_door').map(e => [e.x, e.y]);
+            const hw = g => g.pass ? g.w / 2 : 0, mean = (a, i) => a.reduce((s, p) => s + p[i], 0) / a.length;
+            const endsOnly = (P, Q, hit) => {   // _ends_only: every cut lies within reach of an end of P that touches Q
+                const line = [P.pts[0]];
+                P.pts.slice(0, -1).forEach((a, i) => { const b = P.pts[i + 1], n = Math.max(1, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); for (let k = 1; k <= n; k++) line.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); });
+                const ok = [];
+                for (const seq of [line, line.slice().reverse()]) {
+                    if (near(seq[0], Q) > TOL) continue;
+                    let run = 0;
+                    while (run + 1 < seq.length && enclosed(Q, seq[run + 1])) run++;
+                    ok.push([seq, run * STEP + P.w / 2 + STEP]);
+                }
+                return hit.every(p => ok.some(([sq, r]) => { let bi = 0, bd = Infinity; sq.forEach((s, i) => { const d = Math.hypot(s[0] - p[0], s[1] - p[1]); if (d < bd) { bd = d; bi = i; } }); return bi * STEP <= r; }));
+            };
+            fs.forEach((f, i) => fs.slice(i + 1).forEach(g => {
+                if (!f.pass && !g.pass) return;
+                if (apart(f.box, g.box, GAP)) return;
+                if (secrets.some(p => near(p, f) <= GAP + 10 * U && near(p, g) <= GAP + 10 * U)) return;   // ponytail: +10 ft because the stored point is gone: a snapped secret door sits up to ~10 ft from where it was rolled
+                const [P, Q] = f.pass ? [f, g] : [g, f];
+                if (!Q.pass) {   // a space may cut into a passage only at the passage's end
+                    const hit = [[P, Q], [Q, P]].flatMap(([A, B]) => edge(A).filter(p => enclosed(B, p)));
+                    if (hit.length && !endsOnly(P, Q, hit)) { out.push({ rule: 'cut', x: mean(hit, 0), y: mean(hit, 1), a: Q, b: P }); return; }
+                }
+                const joins = [];
+                for (const [a, b] of [[f, g], [g, f]]) if (a.pass) a.pts.forEach(p => { if (near(p, b) <= TOL) joins.push([p, (GAP + hw(a) + hw(b)) / (b.pass ? 0.4 : 0.5) + hw(a) + hw(b)]); });
+                if (f.pass && g.pass) f.pts.slice(0, -1).forEach((a, i) => g.pts.slice(0, -1).forEach((c, k) => { const x = cross(a, f.pts[i + 1], c, g.pts[k + 1]); if (x) joins.push([x, (GAP + hw(f) + hw(g)) / 0.4 + hw(f) + hw(g)]); }));
+                const bad = [[f, g], [g, f]].flatMap(([A, B]) => edge(A).map(p => [p, near(p, B)]).filter(([p, d]) => d < GAP - TOL && !joins.some(([j, r]) => Math.hypot(p[0] - j[0], p[1] - j[1]) <= r)));
+                if (bad.length) out.push({ rule: 'rock', x: mean(bad.map(b => b[0]), 0), y: mean(bad.map(b => b[0]), 1), low: Math.min(...bad.map(b => b[1])), a: f, b: g });
+            }));
+            return out;
+        }
+        // A pair is flagged only if it fails both as drawn and with the exporter's stubs taken off: the rules were written for the plan, not the stubbed drawing, and a short real leg looks just like a stub.
+        const bothWays = (ctx, rule) => pairChecks(ctx).filter(p => p.rule === rule && pairChecks(ctx.rockCtx).some(q => q.rule === rule && q.a.el === p.a.el && q.b.el === p.b.el));
+        const FLAGS = [
+            ctx => bothWays(ctx, 'rock').map(p => flag('rock', `${p.low <= TOL ? 'Overlap' : ft(p.low) + ' ft of rock'} between two features that do not join, near (${ft(p.x)}, ${ft(p.y)}) ft: keep 10 ft of rock`, p.x, p.y, [p.a.el, p.b.el])),
+            ctx => bothWays(ctx, 'cut').map(p => flag('cut', `A room cuts into the side of a passage near (${ft(p.x)}, ${ft(p.y)}) ft: a room may meet a passage only at its end`, p.x, p.y, [p.a.el, p.b.el])),
+            ctx => ctx.els.filter(e => DOORS.includes(e.type) && !doorSpot(ctx, e) && !midDiagonalDoor(ctx, e)).map(e => flag('door', `${e.type.replace('_', ' ')} at (${ft(e.x)}, ${ft(e.y)}) ft has no wall to sit in${e.type === 'secret_door' ? ' (needs a wall shared by two features, or 20 ft of rock or less between two)' : ''}`, e.x, e.y, [e])),
+            ctx => ctx.els.filter(e => e.type === 'rect' && [e.x, e.y, e.w, e.h].some(v => Math.abs(v / CELL - Math.round(v / CELL)) > 0.01)).map(e => flag('grid', `Room at (${ft(Math.min(e.x, e.x + e.w))}, ${ft(Math.min(e.y, e.y + e.h))}) ft, ${ft(Math.abs(e.w))} x ${ft(Math.abs(e.h))} ft, is off the 10 ft grid`, e.x + e.w / 2, e.y + e.h / 2, [e])),
+        ];
+
+        // The exporter's end stubs (half a width long, drawn over the floor they run into) are not part of the plan the rock rules were written for: leave them off the rock check.
+        // ponytail: any end leg of exactly half a width that ends inside another feature counts as a stub.
+        function withoutStubs(ctx) {
+            const bare = new Map(), shapes = ctx.fs.filter(g => g.shaped), inShape = p => shapes.some(g => inside(p, g.polys[0]));
+            ctx.fs.filter(f => f.pass).forEach(f => {
+                const pts = f.pts.map(p => p.slice()), stub = (p, q) => Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - f.w / 2) < 1 && ctx.fs.some(g => g !== f && g.kind !== 'stairs' && g.polys.some(poly => inside(p, poly)));
+                [0, -1].forEach(end => {
+                    const i = end < 0 ? pts.length - 1 : 0, e = pts[i], q = pts[end < 0 ? i - 1 : 1], L = Math.hypot(e[0] - q[0], e[1] - q[1]), u = [(e[0] - q[0]) / L, (e[1] - q[1]) / L];
+                    if (pts.length > 2 && stub(e, q)) { pts.splice(i, 1); return; }           // a stub point
+                    if (L > f.w / 2 && inShape(e)) { pts[i] = [e[0] - u[0] * f.w / 2, e[1] - u[1] * f.w / 2]; }   // an end run on into a shaped room
+                });
+                if (JSON.stringify(pts) !== JSON.stringify(f.pts)) bare.set(f.el, pts);
+            });
+            return bare;
+        }
+        function run(all) {
+            const stale = e => e.door_wall || e.width_label, remove = all.filter(stale), els = all.filter(e => !stale(e)), add = [];
+            const counts = { doors: 0, traps: 0, ends: 0, walls: 0, labels: 0 }, ctx = build(els);
+            ctx.els = els;
+            const mv = (e, x, y, dir, rot) => {   // set position/turn; true if anything moved
+                const o = JSON.stringify([e.x, e.y, e.dir, e.rotation]);
+                e.x = r2(x); e.y = r2(y);
+                if (e.type === 'door') e.dir = dir;
+                if (rot) e.rotation = rot; else delete e.rotation;
+                return JSON.stringify([e.x, e.y, e.dir, e.rotation]) !== o;
+            };
+            els.filter(e => DOORS.includes(e.type)).forEach(d => {
+                const m = midDiagonalDoor(ctx, d), s = m ? null : doorSpot(ctx, d);
+                if (m) { if (mv(d, m.x, m.y, 'h', d.type === 'door' ? m.rot : 0)) counts.doors++; }
+                else if (s) {
+                    if (mv(d, s.x, s.y, s.dir, 0)) counts.doors++;
+                    doorWall(ctx, d.x, d.y, s.dir).forEach(([a, b]) => add.push({ type: 'contour', mode: 'straight', w: 4, door_wall: true, points: [{ x: r2(a[0]), y: r2(a[1]) }, { x: r2(b[0]), y: r2(b[1]) }] }));
+                }
+            });
+            els.filter(e => TRAPS.includes(e.type)).forEach(t => { const s = trapSpot(ctx, t, false); if (s && mv(t, s.x, s.y, undefined, s.rot)) counts.traps++; });
+            ctx.fs.filter(f => f.pass).forEach(f => { const pts = corridorEnds(ctx, f); if (pts) { f.el.points = pts.map(p => ({ x: p[0], y: p[1] })); counts.ends++; } });
+            ctx.fs.filter(f => f.pass && f.w !== CELL).forEach(f => {   // width label: once per run, on the longest leg (20 ft or more)
+                const [a, b] = f.pts.slice(0, -1).map((p, i) => [p, f.pts[i + 1]]).reduce((m, s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) > Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]) ? s : m);
+                const mx = r2((a[0] + b[0]) / 2), my = r2((a[1] + b[1]) / 2), text = `${+(f.w / U).toFixed(2)}'`;
+                if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 2 * CELL && !add.some(e => e.width_label && e.text === text && Math.hypot(e.x - mx, e.y - my) < 4 * CELL)) add.push({ type: 'text', style: 'note', width_label: true, x: mx, y: my, text });
+            });
+            counts.walls = add.filter(e => e.door_wall).length; counts.labels = add.filter(e => e.width_label).length;
+            const ctx2 = build(els); ctx2.els = els;   // flags look at the map as tidied
+            ctx2.rockCtx = build(els, withoutStubs(ctx2)); ctx2.rockCtx.els = els;
+            return { add, remove, counts, flags: FLAGS.flatMap(fn => fn(ctx2)) };
+        }
+        return { run, FLAGS };
+    })();
+    // </TIDY>
+
+    var tidyFlags = []; // red-outline flags from the last Tidy; cleared by any edit, undo or redo
     var syncCavePanel = null; // set once the move panel exists (pushHistory runs before that at startup)
     function pushHistory() {
-        dungeon = normalizeDungeon(dungeon);
+        dungeon = normalizeDungeon(dungeon); clearTidyFlags();
         if (syncCavePanel) syncCavePanel();
         const stateStr = JSON.stringify(dungeon);
         if(historyIndex >= 0 && history[historyIndex] === stateStr) return; 
@@ -715,7 +984,7 @@
     }
     function undo() {
         if(historyIndex > 0) {
-            historyIndex--; dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
+            historyIndex--; clearTidyFlags(); dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
             selectedElement = null; editingTextEl = null; dragLinkedEls = [];
             syncMovePanelUI();
             renderStackUI(); render(); localStorage.setItem('1eMapper_Data', history[historyIndex]); persistUndoState();
@@ -723,7 +992,7 @@
     }
     function redo() {
         if(historyIndex < history.length - 1) {
-            historyIndex++; dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
+            historyIndex++; clearTidyFlags(); dungeon = normalizeDungeon(JSON.parse(history[historyIndex]));
             selectedElement = null; editingTextEl = null; dragLinkedEls = [];
             syncMovePanelUI();
             renderStackUI(); render(); localStorage.setItem('1eMapper_Data', history[historyIndex]); persistUndoState();
@@ -1426,6 +1695,7 @@
             return;
         }
         if (isFormField) return;
+        if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) { document.getElementById('btn-tidy').click(); return; }
         
         if(e.code === 'Space' && !spacebarActive) { e.preventDefault(); spacebarActive = true; preSpacebarTool = currentTool; selectTool('pan'); return; }
 
@@ -1941,8 +2211,49 @@
                 ctxToUse.beginPath(); ctxToUse.arc(c.x, handleY, 6/rScale, 0, Math.PI*2); ctxToUse.fillStyle=overlay.active; ctxToUse.fill(); ctxToUse.stroke();
             }
         }
+        if (!isExport && tidyFlags.length) drawTidyFlags(ctxToUse, rScale);
         ctxToUse.restore();
     }
+
+    // Tidy flags: a red outline round each flagged element and a ring at the fault (world px; flags hold copies, so they never go stale in memory)
+    function drawTidyFlags(c, s) {
+        c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 3 / s; c.setLineDash([]);
+        tidyFlags.forEach(f => {
+            f.els.forEach(el => {
+                const p = new Path2D();
+                if (el.type === 'rect') p.rect(Math.min(el.x, el.x + el.w) - 2, Math.min(el.y, el.y + el.h) - 2, Math.abs(el.w) + 4, Math.abs(el.h) + 4);
+                else if (el.type === 'corridor') { const o = corridorOutline(el.points, el.w || CELL_SIZE, el.wDiag || el.w || CELL_SIZE); o.forEach((q, i) => i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y)); p.closePath(); }
+                else if (el.type === 'poly' || el.type === 'water_body') { el.points.forEach((q, i) => i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y)); p.closePath(); }
+                else if (el.points) el.points.forEach((q, i) => i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y));
+                else p.arc(el.x, el.y, CELL_SIZE * 0.9, 0, Math.PI * 2);
+                c.stroke(p);
+            });
+            c.beginPath(); c.arc(f.x, f.y, CELL_SIZE * 1.4, 0, Math.PI * 2); c.stroke();
+        });
+        c.restore();
+    }
+    function clearTidyFlags() { tidyFlags = []; document.getElementById('tidy-panel')?.classList.add('hidden'); }
+    function runTidy() {
+        const lvl = getActiveLevel(); if (!lvl) return;
+        const was = JSON.stringify(lvl.layers.map(l => l.elements));
+        const r = Tidy.run(lvl.layers.flatMap(l => l.elements)), gone = new Set(r.remove);
+        lvl.layers.forEach(l => { l.elements = l.elements.filter(e => !gone.has(e)); });
+        r.add.forEach(e => getLayerForElementTypeOnLevel(lvl, e.type)?.elements.push(e));
+        const changed = JSON.stringify(lvl.layers.map(l => l.elements)) !== was;
+        if (changed) pushHistory(); // one undo step for the whole tidy; none if it changed nothing
+        clearTidyFlags();
+        selectedElement = null; dragLinkedEls = [];
+        tidyFlags = r.flags;
+        const n = r.counts, said = [[n.doors, 'door(s) snapped'], [n.traps, 'trap(s) centred'], [n.ends, 'diagonal/shape end(s) run on'], [n.walls, 'door wall line(s)'], [n.labels, 'width label(s)']].filter(a => changed && a[0]).map(a => `${a[0]} ${a[1]}`);
+        document.getElementById('tidy-summary').textContent = (said.length ? 'Done: ' + said.join(', ') + '. ' : 'Nothing to change. ') + (r.flags.length ? `${r.flags.length} to check by hand (red):` : 'No faults flagged.');
+        const ul = document.getElementById('tidy-list'); ul.innerHTML = '';
+        r.flags.forEach(f => { const li = document.createElement('li'); li.className = 'cursor-pointer hover:text-white text-muted'; li.textContent = f.msg; li.title = 'Click to centre';
+            li.onclick = () => { panX = canvas.width / 2 - f.x * scale; panY = canvas.height / 2 - f.y * scale; render(); }; ul.appendChild(li); });
+        document.getElementById('tidy-panel').classList.remove('hidden');
+        renderStackUI(); render();
+    }
+    document.getElementById('btn-tidy').addEventListener('click', runTidy);
+    document.getElementById('btn-tidy-close').addEventListener('click', () => { clearTidyFlags(); render(); });
 
     function drawFeature(ctxToUse, el, theme, font) {
         if (el.type === 'stairs_up' || el.type === 'stairs_down') {
@@ -1975,6 +2286,8 @@
             ctxToUse.stroke();
         }
         else if (el.type === 'door') {
+            // el.rotation (radians, optional) turns the door about its centre for a diagonal passage
+            ctxToUse.save(); ctxToUse.translate(el.x, el.y); ctxToUse.rotate(el.rotation || 0); ctxToUse.translate(-el.x, -el.y);
             const doorLenPx = (6.5/10) * CELL_SIZE;
             let w = el.dir === 'h' ? doorLenPx : 8; let h = el.dir === 'h' ? 8 : doorLenPx; let rx = el.x - w/2; let ry = el.y - h/2;
             ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(rx, ry, w, h); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(rx, ry, w, h);
@@ -1982,15 +2295,21 @@
             if (el.dir === 'h') { ctxToUse.moveTo(rx, el.y); ctxToUse.lineTo(rx + w, el.y); } 
             else { ctxToUse.moveTo(el.x, ry); ctxToUse.lineTo(el.x, ry + h); }
             ctxToUse.stroke();
+            ctxToUse.restore();
         }
         else if (el.type === 'secret_door') drawSymbol(ctxToUse, 'S', el.x, el.y, false, theme, font);
         else if (el.type === 'concealed_door') drawSymbol(ctxToUse, 'C', el.x, el.y, false, theme, font);
         else if (el.type === 'trap_door') {
-            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(el.x-10, el.y-10, CELL_SIZE, CELL_SIZE); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(el.x-10, el.y-10, CELL_SIZE, CELL_SIZE);
-            ctxToUse.beginPath(); ctxToUse.moveTo(el.x-10, el.y-10); ctxToUse.lineTo(el.x-10+CELL_SIZE, el.y-10+CELL_SIZE); ctxToUse.moveTo(el.x-10+CELL_SIZE, el.y-10); ctxToUse.lineTo(el.x-10, el.y-10+CELL_SIZE); ctxToUse.stroke();
+            // el.rotation (radians, optional, default 0) turns the box square to a diagonal passage
+            ctxToUse.save(); ctxToUse.translate(el.x, el.y); ctxToUse.rotate(el.rotation || 0);
+            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(-10, -10, CELL_SIZE, CELL_SIZE); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(-10, -10, CELL_SIZE, CELL_SIZE);
+            ctxToUse.beginPath(); ctxToUse.moveTo(-10, -10); ctxToUse.lineTo(-10+CELL_SIZE, -10+CELL_SIZE); ctxToUse.moveTo(-10+CELL_SIZE, -10); ctxToUse.lineTo(-10, -10+CELL_SIZE); ctxToUse.stroke();
+            ctxToUse.restore();
         }
         else if (el.type === 'secret_trap') {
-            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(el.x-6, el.y-6, 12, 12); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(el.x-6, el.y-6, 12, 12);
+            ctxToUse.save(); ctxToUse.translate(el.x, el.y); ctxToUse.rotate(el.rotation || 0);
+            ctxToUse.fillStyle = theme.floor; ctxToUse.fillRect(-6, -6, 12, 12); ctxToUse.strokeStyle = theme.line; ctxToUse.lineWidth = 2; ctxToUse.strokeRect(-6, -6, 12, 12);
+            ctxToUse.restore();
             drawSymbol(ctxToUse, 's', el.x, el.y, true, theme, font);
         }
         else if (el.type === 'text') {

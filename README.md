@@ -52,6 +52,9 @@ This project is a single-file browser app (`index.html`) for drawing old-school 
     - **Shift + click** on a point removes it (if enough points remain).
 - **Eraser** (`E`): deletes elements.
 - **Undo / Redo**: `Ctrl+Z` / `Ctrl+Y`
+- **Tidy** (`G`, broom button, bottom of the left toolbar): runs the book exporter's tidy rules on the **current level** as **one undo step**. It never touches a level you are not on.
+  - *Fixes:* doors, secret doors and concealed doors snap to the wall they close, centred on the opening, bar across the way through (a secret door with no shared wall may sit in up to 20 ft of rock between two features); doors in an opening wider than 10 ft get a `door_wall` wall line either side of the 10 ft leaf; traps (and doors mid-way along a diagonal passage) are centred on the passage and turned 45 degrees on a diagonal; a diagonal corridor end that meets another floor gets a short square stub into the wall, and an end that meets a polygon room runs on half its width; a width label (`20'` etc.) goes once per run on corridors that are not 10 ft wide. Tidy replaces its own earlier wall lines and labels, so it can be run again and again.
+  - *Flags only (red outline and a list in the panel, click a line to centre on it; nothing is moved):* features that do not join with under 10 ft of rock between them; a room cutting into the side of a passage; a door with no wall; rooms off the 10 ft grid. Flags clear on your next edit, undo or redo; press Tidy again to refresh.
 
 ### Rooms & terrain
 
@@ -133,3 +136,13 @@ If you clear your site data / localStorage, the autosaved map will be removed.
 - v1.7.6: polygon and water-body points are wound clockwise on load and on every history push, so an anticlockwise poly no longer cancels overlapping floor into solid rock.
 - v1.7.6: corridors always snap to 8 directions (diagonal switch removed) and draw as one mitred outline so walls meet at bends; DIAG width defaults to STR / sqrt 2.
 - v1.7.7: Cave style for corridors (STYLE on the corridor tool, or in the move panel, with Reshape) and a random Cave room shape on the Room tool. Seeded, so a map reloads with the same shapes; Reshape rerolls.
+- v1.8.0: Tidy button (`G`): snaps doors, traps and diagonal ends to the book rules and flags rock, side-cut, wall-less door and off-grid faults. See `DM_JSON_EXPORT_IMPORT.md` (Tidy fields) and `test/tidy.test.js`.
+
+## Tidy: interpretations and limits (for TB)
+
+- Ported (px, 2 px per ft) from `1E-LAIRED/TOOLS/mapgen`: `door_spot`, `_gap_spot`, `door_wall`, `trap_spot`, `mid_diagonal_door`, `diag_ends`, `into_shapes`, width labels (`convert`), and `_rock` with `_ends_only` (rock between features, room cutting a passage's side), plus the door-with-no-wall check. Rooms off the 10 ft grid is new here (rect rooms only; polygon rooms are free-form).
+- Left in Python: `_joins` (end short of a feature, floating passage), unreachable-area check, overlap and drive-through errors, stairs link warnings, `into_caves` (caves are polygons here, so `into_shapes` covers them), the 5 ft sub-grid warnings. The rules the pipeline developer is adding (door in a shared wall counts as a join, 30 ft Table I spacing, wide-passage blobs) were not in dungeon_map.py when read (13:49, 2026-12-07).
+- Flag rules live in the `FLAGS` list in the `// <TIDY>` block of `index.html`: add one small function that takes the map context and returns flags.
+- The exporter's stubs and run-ons are in the JSON, so a pair is flagged only if it fails both as drawn and with those stubs taken off. The secret-door exemption allows 10 ft extra because the rolled point is gone once the door is snapped.
+- Floors for every check use the corridor's straight `w` on diagonals too (as dungeon_map.py does), not the narrower `wDiag` that is drawn.
+- Diamond, oval and n-gon rooms and polygons count as shaped rooms; a polygon with `tunnel: true` counts as a passage floor but has no centre line, so it takes no traps and no end fixes.

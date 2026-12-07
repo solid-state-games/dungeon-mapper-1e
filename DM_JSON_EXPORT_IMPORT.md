@@ -180,6 +180,7 @@ Depending on `type`, additional fields exist.
 ```
 
 - `dir` is `"h"` (horizontal) or `"v"` (vertical).
+- `rotation` (optional, radians, default 0): turns the door about its centre; Tidy sets it (with `dir: "h"`) on a door mid-way along a diagonal passage, bar across the passage.
 
 ##### `secret_door` / `concealed_door`
 
@@ -193,7 +194,10 @@ Depending on `type`, additional fields exist.
 ```json
 { "type": "trap_door", "x": 150, "y": 250 }
 { "type": "secret_trap", "x": 150, "y": 250 }
+{ "type": "trap_door", "x": 150, "y": 250, "rotation": 0.7854 }
 ```
+
+`rotation` is optional, in radians, default 0: it turns the trap's box about its centre (45 degrees = 0.7854 on a diagonal passage).
 
 #### Text labels
 
@@ -306,3 +310,12 @@ Vector elements use:
 - Import rejects files larger than **25 MB**.
 - Invalid/corrupt JSON shows an “IMPORT FAILED” alert and does not change the current map.
 
+## Tidy fields and rules (v1.8.0)
+
+The **Tidy** button (hotkey `G`) adds no required fields; old maps load unchanged. It marks what it makes so it can remove it on the next run:
+
+- `contour` with `"door_wall": true` (and `"mode": "straight"`, `"w": 4`): a wall line either side of a door's 10 ft leaf in an opening wider than 10 ft. Tidy deletes every `door_wall` contour and redraws them.
+- `text` with `"width_label": true` (and `"style": "note"`): a width note such as `20'`, once per run on corridors not 10 ft wide (longest leg 20 ft or more). Tidy deletes every `width_label` text and redraws them.
+- Tidy also edits in place: `x`/`y`/`dir`/`rotation` of doors, secret/concealed doors and traps, and the end points of `corridor` elements (a stub point or a run-on).
+
+These two fields are what the LAIRED exporter (`to_mapper.py`) writes too, so exported and tidied maps agree. Flags are not saved.
